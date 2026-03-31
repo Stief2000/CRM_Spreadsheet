@@ -1,0 +1,6 @@
+ClientID,ClientName,ContactName,Email,Phone,AddressLine1,AddressLine2,City,State,PostalCode,Country,Notes,ActiveStatus
+CLT-001,Meridian Roast Co.,Sofia Herrera,sofia@meridianroast.com,503-555-0198,840 Burnside Ave,,Portland,OR,97201,USA,Coffee shop chain. Net 30 preferred. Contact Sofia for billing.,Active
+CLT-002,Halverson & Beck Legal,Tom Beck,tom.beck@halvorsonbeck.com,212-555-0134,1450 Park Avenue,Suite 12B,New York,NY,10022,USA,Law firm. Requires formal invoice with hourly breakdown.,Active
+CLT-003,Willow Tree Wellness,Dana Marsh,dana@willowtreewellness.co,415-555-0177,302 Clement Street,,San Francisco,CA,94118,USA,Holistic therapy practice. Prefers email invoice. Slow payer.,Active
+CLT-004,Nova Brand Studio,Jess Okafor,jess@novabrandstudio.io,720-555-0163,5800 Leetsdale Drive,Unit 7,Denver,CO,80224,USA,Subcontract referrals. Good client. Check preferred.,Active
+CLT-005,Archfield Properties,Mike Archfield,mike@archfieldproperties.com,604-555-0122,1200 West Georgia St,Floor 18,Vancouver,BC,V6E 4R2,Canada,Property management co. Projects billed as fixed-fee.,Inactive

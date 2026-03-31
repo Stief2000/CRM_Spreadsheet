@@ -1,0 +1,67 @@
+sheet_name,column_name,data_type,required,is_derived,fk_reference,validation_list,notes
+Settings,Key,Text,Yes,No,,,System key — locked. Do not rename.
+Settings,Value,Text,No,No,,,User-editable value field
+Clients,ClientID,Text,Yes,No,,,Format: CLT-001. Must be unique. Never reused.
+Clients,ClientName,Text,Yes,No,,,Company or individual name
+Clients,ContactName,Text,No,No,,,Primary contact person at the company
+Clients,Email,Text,No,No,,,Client billing email
+Clients,Phone,Text,No,No,,,Client phone number
+Clients,AddressLine1,Text,No,No,,,Street address line 1
+Clients,AddressLine2,Text,No,No,,,Suite / unit / floor (optional)
+Clients,City,Text,No,No,,,
+Clients,State,Text,No,No,,,State or province abbreviation
+Clients,PostalCode,Text,No,No,,,Store as text to preserve leading zeros
+Clients,Country,Text,No,No,,,Default: USA or leave blank
+Clients,Notes,Text,No,No,,,Internal only. Not visible on print.
+Clients,ActiveStatus,List,Yes,No,,active_status,Default: Active
+Items,ItemID,Text,Yes,No,,,Format: ITM-001. Must be unique. Never reused.
+Items,ItemName,Text,Yes,No,,,Short display name for dropdowns
+Items,Description,Text,No,No,,,Default line description. Can be overridden on Invoice_Lines.
+Items,DefaultRate,Number,Yes,No,,,Default unit price. Copied to Invoice_Lines at entry time.
+Items,UnitType,List,Yes,No,,unit_type,Default billing unit
+Items,DefaultTaxRate,Number,No,No,,,Overrides Settings.DefaultTaxRate for this item. 0-100.
+Items,ActiveStatus,List,Yes,No,,active_status,Default: Active. Inactive items hidden from dropdowns.
+Invoices,InvoiceID,Text,Yes,No,,,Format: INV-001. Must be unique. Never reused.
+Invoices,DocType,List,Yes,No,,doc_type,Invoice or Estimate
+Invoices,ClientID,Text,Yes,No,Clients.ClientID,,FK to Clients. Use dropdown of active clients.
+Invoices,IssueDate,Date,Yes,No,,,Date document was created
+Invoices,SendDate,Date,No,No,,,Date sent to client. Blank = not yet sent. Drives Sent/Overdue status.
+Invoices,DueDate,Date,No,No,,,Required for Invoice DocType. Optional for Estimates. Drives Overdue status.
+Invoices,PaymentTerms,Text,No,No,,,Label only e.g. Net 30. Does not auto-calculate DueDate.
+Invoices,ClientNote,Text,No,No,,,Visible on printed invoice. e.g. thank-you note.
+Invoices,InternalNote,Text,No,No,,,Internal only. Not printed.
+Invoices,VoidFlag,List,No,No,,yes_no,Blank = not voided. Enter Yes to void. Overrides all derived statuses.
+Invoices,InvoiceTotal,Number,Yes,Yes,,,SUMIF(Invoice_Lines[LineTotal]) for this InvoiceID
+Invoices,TotalPaid,Number,Yes,Yes,,,SUMIF(Payments[Amount]) for this InvoiceID
+Invoices,BalanceDue,Number,Yes,Yes,,,InvoiceTotal - TotalPaid
+Invoices,InvoiceStatus,Text,Yes,Yes,,,Derived: Draft/Sent/Partial/Paid/Overdue/Void. See formula_spec.md. No dropdown.
+Invoice_Lines,InvoiceID,Text,Yes,No,Invoices.InvoiceID,,FK to Invoices.
+Invoice_Lines,SortOrder,Number,Yes,No,,,Composite PK with InvoiceID. Must be unique per invoice. Positive integer; gaps allowed. Print sheet must sort by this column — FILTER alone is not sufficient.
+Invoice_Lines,ItemID,Text,No,No,Items.ItemID,,Optional FK to Items. Blank for custom free-text lines.
+Invoice_Lines,Description,Text,Yes,No,,,Line description. Copy from Item.Description or enter custom.
+Invoice_Lines,Quantity,Number,Yes,No,,,Can be decimal e.g. 2.5 for 2.5 hours
+Invoice_Lines,UnitType,List,Yes,No,,unit_type,Hour / Day / Project / Item etc.
+Invoice_Lines,UnitRate,Number,Yes,No,,,Price per unit. Copy from Item.DefaultRate or override.
+Invoice_Lines,DiscountPct,Number,No,No,,,Percentage discount 0-100. Default 0. Applied before tax.
+Invoice_Lines,TaxRate,Number,No,No,,,Percentage tax 0-100. Copy from Item.DefaultTaxRate or Settings.
+Invoice_Lines,LineSubtotal,Number,Yes,Yes,,,Quantity x UnitRate. Internal only.
+Invoice_Lines,LineDiscount,Number,Yes,Yes,,,LineSubtotal x (DiscountPct / 100). Internal only.
+Invoice_Lines,LineTaxBase,Number,Yes,Yes,,,LineSubtotal - LineDiscount. Internal only.
+Invoice_Lines,LineTax,Number,Yes,Yes,,,LineTaxBase x (TaxRate / 100). Internal only.
+Invoice_Lines,LineTotal,Number,Yes,Yes,,,LineTaxBase + LineTax. Only column referenced externally by InvoiceTotal SUMIF.
+Payments,PaymentID,Text,Yes,No,,,Format: PAY-001. Must be unique. Never reused.
+Payments,InvoiceID,Text,Yes,No,Invoices.InvoiceID,,FK to Invoices.
+Payments,PaymentDate,Date,Yes,No,,,Date payment was received
+Payments,Amount,Number,Yes,No,,,Amount received in this payment event
+Payments,PaymentMethod,List,Yes,No,,payment_method,How payment was received
+Payments,Reference,Text,No,No,,,Check number / transaction ID / receipt number
+Payments,Notes,Text,No,No,,,Internal payment notes
+FollowUps,FollowUpID,Text,Yes,No,,,Format: FU-001. Must be unique. Never reused.
+FollowUps,InvoiceID,Text,Yes,No,Invoices.InvoiceID,,FK to Invoices.
+FollowUps,FollowUpDate,Date,Yes,No,,,Date this follow-up action was taken
+FollowUps,Channel,List,Yes,No,,followup_channel,How client was contacted
+FollowUps,ContactedPerson,Text,No,No,,,Name of person actually reached (may differ from ClientName)
+FollowUps,Notes,Text,No,No,,,What was said / agreed / sent
+FollowUps,Outcome,List,Yes,No,,followup_outcome,Result of this follow-up attempt
+FollowUps,NextFollowUpDate,Date,No,No,,,When to follow up again. Surfaces in Dashboard.
+FollowUps,ResolvedFlag,List,No,No,,yes_no,Blank or No = open. Yes = resolved and removed from open views.

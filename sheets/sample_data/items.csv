@@ -1,0 +1,11 @@
+ItemID,ItemName,Description,DefaultRate,UnitType,DefaultTaxRate,ActiveStatus
+ITM-001,Brand Strategy Session,Initial discovery and brand strategy workshop,250.00,Session,0,Active
+ITM-002,Logo Design,Custom logo design including 3 concepts and 2 revision rounds,850.00,Project,0,Active
+ITM-003,Copywriting,Website or marketing copywriting,0.12,Word,0,Active
+ITM-004,Social Media Management,Monthly social media content planning and scheduling,600.00,Project,0,Active
+ITM-005,Web Design — Hourly,Hourly rate for web design and development work,95.00,Hour,0,Active
+ITM-006,Brand Style Guide,Comprehensive visual identity documentation,1200.00,Project,0,Active
+ITM-007,Consultation,General business or creative consultation,150.00,Hour,0,Active
+ITM-008,Rush Fee,Surcharge for expedited turnaround (under 72 hours),200.00,Item,0,Active
+ITM-009,Print Layout,Brochure or print collateral layout and prep,75.00,Hour,0,Active
+ITM-010,Stock Photo License,Licensed stock imagery sourced and applied,45.00,Item,0,Inactive

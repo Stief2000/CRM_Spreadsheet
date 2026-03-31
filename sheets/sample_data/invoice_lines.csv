@@ -1,0 +1,15 @@
+InvoiceID,SortOrder,ItemID,Description,Quantity,UnitType,UnitRate,DiscountPct,TaxRate,LineSubtotal,LineDiscount,LineTaxBase,LineTax,LineTotal
+INV-001,1,ITM-001,Brand Strategy Session — Meridian Roast Co.,1,Session,250.00,0,0,250.00,0.00,250.00,0.00,250.00
+INV-001,2,ITM-002,Custom Logo Design — Full Package,1,Project,850.00,0,0,850.00,0.00,850.00,0.00,850.00
+INV-001,3,ITM-008,Rush Fee — Expedited logo delivery,1,Item,200.00,0,0,200.00,0.00,200.00,0.00,200.00
+INV-002,1,ITM-007,Legal Marketing Consultation,3,Hour,150.00,0,0,450.00,0.00,450.00,0.00,450.00
+INV-002,2,ITM-005,Website Copy Review and Edits,4,Hour,95.00,10,0,380.00,38.00,342.00,0.00,342.00
+INV-003,1,ITM-005,Website Design — Discovery Phase,8,Hour,95.00,0,0,760.00,0.00,760.00,0.00,760.00
+INV-003,2,ITM-003,Homepage Copywriting (approx. 1200 words),1200,Word,0.12,0,0,144.00,0.00,144.00,0.00,144.00
+INV-003,3,ITM-009,Print Brochure Layout,6,Hour,75.00,0,0,450.00,0.00,450.00,0.00,450.00
+INV-004,1,ITM-006,Brand Style Guide — Full Document,1,Project,1200.00,0,0,1200.00,0.00,1200.00,0.00,1200.00
+INV-004,2,ITM-009,Print-ready export and file prep,2,Hour,75.00,0,0,150.00,0.00,150.00,0.00,150.00
+INV-005,1,ITM-002,Logo Design — Nova Brand subcontract package,1,Project,850.00,15,0,850.00,127.50,722.50,0.00,722.50
+INV-006,1,ITM-007,Strategic Marketing Consultation — November,2,Hour,150.00,0,0,300.00,0.00,300.00,0.00,300.00
+INV-006,2,ITM-005,Website Updates — November hours,5,Hour,95.00,0,0,475.00,0.00,475.00,0.00,475.00
+INV-007,1,ITM-004,Social Media Management — January,1,Project,600.00,0,0,600.00,0.00,600.00,0.00,600.00

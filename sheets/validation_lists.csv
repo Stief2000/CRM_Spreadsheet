@@ -1,0 +1,34 @@
+list_name,value,sort_order,notes
+active_status,Active,1,Default for new records
+active_status,Inactive,2,Hidden from dropdowns but preserved in data
+doc_type,Invoice,1,Standard billable document
+doc_type,Estimate,2,Quote / proposal document — no payment expected
+yes_no,Yes,1,Used for VoidFlag and ResolvedFlag only
+unit_type,Hour,1,Billable hours
+unit_type,Day,2,Full-day rate
+unit_type,Project,3,Fixed-price project
+unit_type,Item,4,Physical or digital product
+unit_type,Word,5,Per-word rate (copywriting)
+unit_type,Page,6,Per-page rate
+unit_type,Session,7,Therapy / coaching / tutoring session
+unit_type,Other,8,Custom unit — describe in Description field
+payment_method,Bank Transfer,1,Wire / ACH / BACS / EFT
+payment_method,Card,2,Credit or debit card
+payment_method,PayPal,3,
+payment_method,Stripe,4,
+payment_method,Cash,5,Physical cash
+payment_method,Check,6,Paper check / cheque
+payment_method,Venmo,7,
+payment_method,Zelle,8,
+payment_method,Other,9,Describe in Reference or Notes field
+followup_channel,Email,1,
+followup_channel,Phone,2,
+followup_channel,SMS,3,Text message
+followup_channel,Letter,4,Physical mail
+followup_channel,In-Person,5,
+followup_outcome,No Response,1,Contacted but no reply received
+followup_outcome,Promise to Pay,2,Client acknowledged and committed to a date
+followup_outcome,Disputed,3,Client contests the invoice amount or services
+followup_outcome,Payment Received,4,Payment was made as a result of this follow-up
+followup_outcome,Arrangement Made,5,Payment plan or deferral agreed
+followup_outcome,Other,6,Describe in Notes field

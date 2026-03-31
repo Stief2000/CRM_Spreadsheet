@@ -1,0 +1,5 @@
+PaymentID,InvoiceID,PaymentDate,Amount,PaymentMethod,Reference,Notes
+PAY-001,INV-001,2026-01-15,650.00,Bank Transfer,TXN-88421,First payment received — deposit before delivery
+PAY-002,INV-001,2026-02-08,650.00,Bank Transfer,TXN-91034,Second payment — balance cleared. INV-001 now Paid.
+PAY-003,INV-002,2026-02-05,400.00,Check,CHK-4471,Partial payment received. Balance 392.00 still outstanding.
+PAY-004,INV-007,2026-01-20,600.00,Bank Transfer,TXN-90011,Full payment received — invoice later voided as duplicate. VoidFlag overrides Paid.

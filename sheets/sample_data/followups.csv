@@ -1,0 +1,9 @@
+FollowUpID,InvoiceID,FollowUpDate,Channel,ContactedPerson,Notes,Outcome,NextFollowUpDate,ResolvedFlag
+FU-001,INV-002,2026-02-22,Email,Tom Beck,Sent polite reminder that $95 balance is still outstanding. Provided bank details again.,No Response,2026-03-01,Yes
+FU-002,INV-002,2026-03-01,Phone,Tom Beck,Reached Tom directly. He confirmed the oversight and said check would go out this week.,Promise to Pay,,Yes
+FU-003,INV-006,2026-01-05,Email,Tom Beck,First reminder sent for overdue Nov invoice. Attached invoice copy.,No Response,2026-01-15,No
+FU-004,INV-006,2026-01-15,Email,Tom Beck,Second reminder — noted balance and late payment clause.,No Response,2026-01-28,No
+FU-005,INV-006,2026-01-28,Phone,Tom Beck,Left voicemail. No return call.,No Response,2026-02-07,No
+FU-006,INV-006,2026-02-07,Phone,Tom Beck,Reached Tom. He disputed one line item (web updates). Agreed to review and respond.,Disputed,2026-02-14,No
+FU-007,INV-006,2026-02-14,Email,Tom Beck,Sent itemized breakdown of Nov web hours. Awaiting resolution.,No Response,2026-03-01,No
+FU-008,INV-006,2026-03-01,Letter,Tom Beck,Sent formal demand letter. No payment or contact received.,No Response,2026-04-14,No

@@ -1,0 +1,8 @@
+InvoiceID,DocType,ClientID,IssueDate,SendDate,DueDate,PaymentTerms,ClientNote,InternalNote,VoidFlag,InvoiceTotal,TotalPaid,BalanceDue,InvoiceStatus
+INV-001,Invoice,CLT-001,2026-01-10,2026-01-10,2026-02-09,Net 30,Thank you for your business — we look forward to working with you again.,Meridian rebrand. Two payments received. Formula result: Paid.,,1300.00,1300.00,0.00,Paid
+INV-002,Invoice,CLT-002,2026-01-20,2026-01-21,2026-02-20,Net 30,Please reference invoice number on payment. Bank details on file.,Halverson Jan retainer. One partial payment. Formula result: Partial.,,792.00,400.00,392.00,Partial
+INV-003,Estimate,CLT-003,2026-02-01,,,,This estimate is valid for 30 days from the date of issue.,Willow Tree website scope. Not yet sent. Formula result: Draft.,,1354.00,0.00,1354.00,Draft
+INV-004,Invoice,CLT-001,2026-02-14,,,,Thank you — please let us know if you have any questions.,Meridian brand guidelines. Not yet sent. Formula result: Draft.,,1350.00,0.00,1350.00,Draft
+INV-005,Invoice,CLT-004,2026-03-01,2026-03-02,2026-04-30,Net 30,We appreciate the opportunity to work with your team.,Nova Brand logo package. Sent. Due date in future. Formula result: Sent.,,722.50,0.00,722.50,Sent
+INV-006,Invoice,CLT-002,2025-11-15,2025-11-16,2025-12-16,Net 30,Thank you for your continued business.,Halverson Nov retainer. Zero payments. Past due. Formula result: Overdue.,,775.00,0.00,775.00,Overdue
+INV-007,Invoice,CLT-003,2026-01-05,2026-01-06,2026-02-05,Net 30,Thank you for your business.,Willow Tree social media retainer. Voided — duplicate created in error. VoidFlag wins over Paid.,Yes,600.00,600.00,0.00,Void
