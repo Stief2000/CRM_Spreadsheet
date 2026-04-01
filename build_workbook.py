@@ -12,6 +12,8 @@ from openpyxl import Workbook
 from openpyxl.styles import (
     Font, PatternFill, Alignment, Border, Side, Protection
 )
+from openpyxl.styles.differential import DifferentialStyle
+from openpyxl.formatting.rule import Rule
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -20,14 +22,24 @@ from openpyxl.worksheet.page import PageMargins
 # ---------------------------------------------------------------------------
 # Constants — colors and styles
 # ---------------------------------------------------------------------------
-C_HEADER_BG   = "2D3748"   # dark slate — header rows
+C_HEADER_BG   = "1E293B"   # deep slate — header rows
 C_HEADER_FG   = "FFFFFF"   # white text on header
-C_REQUIRED    = "FFFACD"   # light yellow — required input
-C_DERIVED     = "DCE8FB"   # light blue-gray — formula / derived
-C_DIVIDER     = "B0BEC5"   # medium gray — section dividers
-C_WARNING     = "FFCDD2"   # light red-orange — overdue / alerts
+C_REQUIRED    = "EFF6FF"   # ice blue — required input
+C_DERIVED     = "F8FAFC"   # near-white gray — formula / derived
+C_DIVIDER     = "E2E8F0"   # light gray — section dividers
+C_WARNING     = "FEF2F2"   # light red — overdue / alerts
 C_WHITE       = "FFFFFF"
-C_HELPER      = "FFF3E0"   # soft amber — helper cells (read-only prompts)
+C_HELPER      = "F8FAFC"   # light gray — helper cells (read-only prompts)
+
+# Status badge colors: (background_hex, text_hex)
+C_STATUS = {
+    "Paid":    ("DCFCE7", "15803D"),
+    "Overdue": ("FEE2E2", "DC2626"),
+    "Partial": ("FEF9C3", "A16207"),
+    "Sent":    ("DBEAFE", "1D4ED8"),
+    "Draft":   ("F1F5F9", "475569"),
+    "Void":    ("F3F4F6", "9CA3AF"),
+}
 
 FONT_DEFAULT  = "Calibri"
 FONT_SIZE     = 11
@@ -195,9 +207,9 @@ ws_settings.protection.enable()
 # 3. CLIENTS SHEET
 # ---------------------------------------------------------------------------
 clients_headers = [
-    "ClientID *", "ClientName *", "ContactName", "Email", "Phone",
+    "ClientID", "ClientName", "ContactName", "Email", "Phone",
     "AddressLine1", "AddressLine2", "City", "State", "PostalCode",
-    "Country", "Notes", "ActiveStatus *"
+    "Country", "Notes", "ActiveStatus"
 ]
 # Internal column names (no asterisk) for table reference
 clients_cols = [
@@ -260,8 +272,8 @@ for r in range(2, 1002):
 # 4. ITEMS SHEET
 # ---------------------------------------------------------------------------
 items_headers = [
-    "ItemID *", "ItemName *", "Description", "DefaultRate *",
-    "UnitType *", "DefaultTaxRate", "ActiveStatus *"
+    "ItemID", "ItemName", "Description", "DefaultRate",
+    "UnitType", "DefaultTaxRate", "ActiveStatus"
 ]
 items_required = {1, 2, 4, 5, 7}
 widths_items = [12, 26, 40, 14, 12, 16, 14]
@@ -357,7 +369,7 @@ ws_invoices.merge_cells("B2:N2")
 ws_invoices.row_dimensions[2].height = 14
 
 invoices_headers = [
-    "InvoiceID *", "DocType *", "ClientID *", "IssueDate *",
+    "InvoiceID", "DocType", "ClientID", "IssueDate",
     "SendDate", "DueDate", "PaymentTerms",
     "ClientNote", "InternalNote", "VoidFlag",
     "InvoiceTotal", "TotalPaid", "BalanceDue", "InvoiceStatus"
@@ -458,6 +470,17 @@ dv_clientid.sqref = f"C{INVOICES_DATA_START}:C1000"
 last_row_inv = INVOICES_DATA_START - 1 + len(invoices_data)
 add_table(ws_invoices, "Invoices", f"A{INVOICES_HDR_ROW}:N{last_row_inv}", "TableStyleMedium2")
 
+# Status badge conditional formatting on InvoiceStatus column (N)
+_status_range = f"N{INVOICES_DATA_START}:N1000"
+for _status, (_bg, _fg) in C_STATUS.items():
+    _dxf = DifferentialStyle(
+        font=Font(color="FF" + _fg, name=FONT_DEFAULT, size=FONT_SIZE, bold=True),
+        fill=PatternFill(fgColor="FF" + _bg, fill_type="solid")
+    )
+    _rule = Rule(type="expression", dxf=_dxf, stopIfTrue=False)
+    _rule.formula = [f'N{INVOICES_DATA_START}="{_status}"']
+    ws_invoices.conditional_formatting.add(_status_range, _rule)
+
 # Protect: lock derived cols, unlock input cols
 ws_invoices.protection.sheet = True
 ws_invoices.protection.password = PASSWORD
@@ -473,8 +496,8 @@ for r in range(INVOICES_DATA_START, 1001):
 # 6. INVOICE_LINES SHEET
 # ---------------------------------------------------------------------------
 lines_headers = [
-    "InvoiceID *", "SortOrder *", "ItemID",
-    "Description *", "Quantity *", "UnitType *", "UnitRate *",
+    "InvoiceID", "SortOrder", "ItemID",
+    "Description", "Quantity", "UnitType", "UnitRate",
     "DiscountPct", "TaxRate",
     "LineSubtotal", "LineDiscount", "LineTaxBase", "LineTax", "LineTotal"
 ]
@@ -564,8 +587,8 @@ for r in range(2, 2001):
 # 7. PAYMENTS SHEET
 # ---------------------------------------------------------------------------
 payments_headers = [
-    "PaymentID *", "InvoiceID *", "PaymentDate *",
-    "Amount *", "PaymentMethod *", "Reference", "Notes"
+    "PaymentID", "InvoiceID", "PaymentDate",
+    "Amount", "PaymentMethod", "Reference", "Notes"
 ]
 payments_required = {1, 2, 3, 4, 5}
 
@@ -615,8 +638,8 @@ for r in range(2, 1001):
 # 8. FOLLOWUPS SHEET
 # ---------------------------------------------------------------------------
 followups_headers = [
-    "FollowUpID *", "InvoiceID *", "FollowUpDate *", "Channel *",
-    "ContactedPerson", "Notes", "Outcome *", "NextFollowUpDate", "ResolvedFlag"
+    "FollowUpID", "InvoiceID", "FollowUpDate", "Channel",
+    "ContactedPerson", "Notes", "Outcome", "NextFollowUpDate", "ResolvedFlag"
 ]
 followups_required = {1, 2, 3, 4, 7}
 
@@ -728,17 +751,17 @@ for row, label, formula, is_currency in metrics:
     c.font = Font(name=FONT_DEFAULT, bold=True, size=13, color="1A6B3A")
     c.number_format = '#,##0.00' if is_currency else '0'
     ws_dashboard.merge_cells(f"A{row}:B{row}")
-    if row in (5, 6, 7):
-        ws_dashboard[f"A{row}"].fill = hfill("F1F8E9")
+    if row in (5, 6):
+        ws_dashboard[f"A{row}"].fill = hfill("F0FDF4")
     if row == 7:
-        ws_dashboard[f"A{row}"].fill = hfill("FFF3E0")
+        ws_dashboard[f"A{row}"].fill = hfill("FFFBEB")
     if row == 8:
         ws_dashboard[f"A{row}"].fill = hfill(C_WARNING)
 
 # Section: Overdue Invoices (row 13+)
 ws_dashboard["A13"].value = "OVERDUE INVOICES"
 ws_dashboard["A13"].font = Font(name=FONT_DEFAULT, bold=True, size=11, color="FFFFFF")
-ws_dashboard["A13"].fill = hfill("B71C1C")
+ws_dashboard["A13"].fill = hfill("DC2626")
 ws_dashboard.merge_cells("A13:E13")
 
 overdue_hdrs = ["InvoiceID", "Client", "DueDate", "Balance Due", "Status"]
@@ -762,7 +785,7 @@ ws_dashboard.merge_cells("A16:E16")
 # Section: Upcoming Follow-ups (row 19+)
 ws_dashboard["A19"].value = "UPCOMING FOLLOW-UPS (unresolved, due today or earlier)"
 ws_dashboard["A19"].font = Font(name=FONT_DEFAULT, bold=True, size=11, color="FFFFFF")
-ws_dashboard["A19"].fill = hfill("1565C0")
+ws_dashboard["A19"].fill = hfill("1D4ED8")
 ws_dashboard.merge_cells("A19:E19")
 
 fu_hdrs = ["FollowUpID", "InvoiceID", "Next Follow-Up Date", "Channel", "Outcome"]
@@ -783,7 +806,7 @@ ws_dashboard["A21"].font = Font(name=FONT_DEFAULT, size=FONT_SIZE)
 # Section: All Payments (row 25+) — "last 10" removed; limiting requires LARGE/INDEX; show all instead
 ws_dashboard["A25"].value = "ALL PAYMENTS"
 ws_dashboard["A25"].font = Font(name=FONT_DEFAULT, bold=True, size=11, color="FFFFFF")
-ws_dashboard["A25"].fill = hfill("1B5E20")
+ws_dashboard["A25"].fill = hfill("15803D")
 ws_dashboard.merge_cells("A25:E25")
 
 pay_hdrs = ["PaymentID", "InvoiceID", "Date", "Amount", "Method"]
@@ -1057,13 +1080,10 @@ for row_src, row_dst in [(5,5),(6,6),(7,7),(8,8),(9,9),(10,10)]:
     src_cell = ws_invprint.cell(row=row_src, column=1)
     dst_cell = ws_estprint.cell(row=row_dst, column=1)
     if src_cell.value:
-        formula = str(src_cell.value).replace(
-            "Settings[[Key]:[Value]]", "Settings[[Key]:[Value]]"
-        )
-        dst_cell.value = formula
+        dst_cell.value = src_cell.value
         dst_cell.font = Font(name=FONT_DEFAULT, size=src_cell.font.size or 10)
 
-ws_estprint["F5"].value = '"ESTIMATE"'
+ws_estprint["F5"].value = "ESTIMATE"
 ws_estprint["F5"].font = Font(name=FONT_DEFAULT, bold=True, size=18, color="2D3748")
 ws_estprint["F5"].alignment = Alignment(horizontal="right")
 ws_estprint.merge_cells("F5:H5")
@@ -1244,10 +1264,10 @@ ws_readme.row_dimensions[r].height = 20
 r += 1
 
 color_key = [
-    (C_REQUIRED, "Light yellow  — Required input field. You must enter a value here."),
+    (C_REQUIRED, "Ice blue  — Required input field. You must enter a value here."),
     (C_WHITE,    "White / no fill  — Optional input field. Leave blank if not needed."),
-    (C_DERIVED,  "Light blue-gray  — Calculated automatically. Do not type here."),
-    (C_HELPER,   "Soft amber  — Helper / instruction cell. Read-only."),
+    (C_DERIVED,  "Light gray  — Calculated automatically. Do not type here."),
+    (C_HELPER,   "Light gray  — Helper / instruction cell. Read-only."),
     (C_WARNING,  "Light red  — Alert or overdue indicator on Dashboard."),
 ]
 for bg, desc in color_key:
