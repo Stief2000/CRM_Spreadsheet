@@ -1357,4 +1357,59 @@ output_path = os.path.join(
 )
 wb.save(output_path)
 print(f"Saved: {output_path}")
+
+# ---------------------------------------------------------------------------
+# 15. POST-PROCESS: add _xlfn. prefix to Excel 365 functions
+# ---------------------------------------------------------------------------
+# openpyxl writes FILTER, SORTBY, XLOOKUP, CHOOSECOLS without the _xlfn.
+# prefix required in the xlsx XML for non-Microsoft-generated files.
+# Without the prefix Excel shows a "repair needed" error on open.
+# This step patches the worksheet XML inside the zip directly.
+
+import zipfile, shutil, re
+
+# Functions introduced after Excel 2016 that need the _xlfn. prefix
+_XLFN_FUNCTIONS = [
+    "XLOOKUP", "FILTER", "SORTBY", "CHOOSECOLS",
+    "UNIQUE", "SEQUENCE", "XMATCH", "LET",
+    "SORT",   # SORT (not SORTBY) also needs it
+    "IFS", "SWITCH", "MAXIFS", "MINIFS",
+    "CONCAT", "TEXTJOIN",
+]
+
+# Build a single regex that matches any of these function names
+# followed by '(' and NOT already preceded by '_xlfn.'
+_XLFN_PATTERN = re.compile(
+    r'(?<![._a-zA-Z0-9])(' + '|'.join(_XLFN_FUNCTIONS) + r')(?=\s*\()'
+)
+
+def _add_xlfn(formula_text):
+    """Add _xlfn. prefix to Excel 365 functions inside a formula string."""
+    return _XLFN_PATTERN.sub(r'_xlfn.\1', formula_text)
+
+def _patch_worksheet_xml(xml_bytes):
+    """Patch all <f>...</f> blocks in a worksheet XML to add _xlfn. prefixes."""
+    text = xml_bytes.decode("utf-8")
+
+    def fix_f_element(m):
+        attrs   = m.group(1)  # anything between <f and >
+        formula = m.group(2)  # formula text
+        return f"<f{attrs}>{_add_xlfn(formula)}</f>"
+
+    # Match <f ...>formula</f> — attributes may be empty or non-empty
+    patched = re.sub(r"<f([^>]*)>([^<]*)</f>", fix_f_element, text)
+    return patched.encode("utf-8")
+
+tmp_path = output_path + ".patching"
+with zipfile.ZipFile(output_path, "r") as zin:
+    with zipfile.ZipFile(tmp_path, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if (item.filename.startswith("xl/worksheets/")
+                    and item.filename.endswith(".xml")):
+                data = _patch_worksheet_xml(data)
+            zout.writestr(item, data)
+
+os.replace(tmp_path, output_path)
+print("Post-processed: _xlfn. prefixes applied to Excel 365 functions.")
 print("Build complete.")
