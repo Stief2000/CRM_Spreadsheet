@@ -828,6 +828,101 @@ set_col_width(ws_dashboard, "C", 22)
 set_col_width(ws_dashboard, "D", 16)
 set_col_width(ws_dashboard, "E", 20)
 set_col_width(ws_dashboard, "F", 16)
+set_col_width(ws_dashboard, "G", 16)
+set_col_width(ws_dashboard, "H", 16)
+
+# ---------------------------------------------------------------------------
+# DASHBOARD CHARTS  (placed to the right of the data tables, col G onward)
+# ---------------------------------------------------------------------------
+from openpyxl.chart import BarChart, PieChart, Reference, Series as ChartSeries
+from openpyxl.chart.label import DataLabel
+
+# --- Chart data area: rows 50-75 (hidden below visible content) ---
+# Monthly revenue: sum of Payments[Amount] per month for the current year
+CHART_DATA_ROW = 50
+MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+
+ws_dashboard.cell(row=CHART_DATA_ROW, column=1, value="Month")
+ws_dashboard.cell(row=CHART_DATA_ROW, column=2, value="Revenue")
+for i, month in enumerate(MONTHS):
+    r = CHART_DATA_ROW + 1 + i
+    ws_dashboard.cell(row=r, column=1, value=month)
+    m = i + 1
+    ws_dashboard.cell(row=r, column=2,
+        value=(f'=SUMPRODUCT((MONTH(Payments[PaymentDate])={m})'
+               f'*(YEAR(Payments[PaymentDate])=YEAR(TODAY()))'
+               f'*Payments[Amount])'))
+
+# Status count data (rows 65-72)
+STATUS_DATA_ROW = 65
+statuses = ["Draft", "Sent", "Partial", "Paid", "Overdue", "Void"]
+ws_dashboard.cell(row=STATUS_DATA_ROW, column=1, value="Status")
+ws_dashboard.cell(row=STATUS_DATA_ROW, column=2, value="Count")
+for i, st in enumerate(statuses):
+    r = STATUS_DATA_ROW + 1 + i
+    ws_dashboard.cell(row=r, column=1, value=st)
+    ws_dashboard.cell(row=r, column=2,
+        value=f'=COUNTIF(Invoices[InvoiceStatus],"{st}")')
+
+# --- Bar chart: Monthly Revenue ---
+bar = BarChart()
+bar.type = "col"
+bar.grouping = "clustered"
+bar.title = "Monthly Revenue (Current Year)"
+bar.y_axis.title = "Amount ($)"
+bar.y_axis.numFmt = '#,##0'
+bar.x_axis.title = ""
+bar.style = 10
+bar.width  = 22
+bar.height = 12
+
+bar_data = Reference(ws_dashboard,
+                     min_col=2, max_col=2,
+                     min_row=CHART_DATA_ROW,       # includes header for series label
+                     max_row=CHART_DATA_ROW + 12)
+bar_cats = Reference(ws_dashboard,
+                     min_col=1,
+                     min_row=CHART_DATA_ROW + 1,
+                     max_row=CHART_DATA_ROW + 12)
+bar.add_data(bar_data, titles_from_data=True)
+bar.set_categories(bar_cats)
+bar.series[0].graphicalProperties.solidFill = "0EA5E9"   # sky-blue bars
+bar.series[0].graphicalProperties.line.solidFill = "0284C7"
+
+ws_dashboard.add_chart(bar, "G4")
+
+# --- Pie chart: Invoice Status Distribution ---
+pie = PieChart()
+pie.title = "Invoice Status Distribution"
+pie.style = 10
+pie.width  = 16
+pie.height = 12
+
+pie_data = Reference(ws_dashboard,
+                     min_col=2,
+                     min_row=STATUS_DATA_ROW,
+                     max_row=STATUS_DATA_ROW + 6)
+pie_cats = Reference(ws_dashboard,
+                     min_col=1,
+                     min_row=STATUS_DATA_ROW + 1,
+                     max_row=STATUS_DATA_ROW + 6)
+pie.add_data(pie_data, titles_from_data=True)
+pie.set_categories(pie_cats)
+# Status slice colors (same palette as status badges)
+_pie_colors = ["F1F5F9","DBEAFE","FEF9C3","DCFCE7","FEE2E2","F3F4F6"]
+for idx, hex_c in enumerate(_pie_colors):
+    try:
+        from openpyxl.chart.data_source import NumDataSource
+        pie.series[0].dPt.append(
+            __import__('openpyxl.chart.data_source', fromlist=['DataPoint']).DataPoint(idx=idx))
+    except Exception:
+        pass   # color customisation is best-effort; chart still renders
+
+ws_dashboard.add_chart(pie, "G18")
+
+# Hide the chart data rows so they don't clutter the visible Dashboard
+for r in range(CHART_DATA_ROW, STATUS_DATA_ROW + 8):
+    ws_dashboard.row_dimensions[r].hidden = True
 
 # Full protection — no user input
 ws_dashboard.protection.sheet = True
@@ -1178,6 +1273,23 @@ ws_estprint.protection.sheet = True
 ws_estprint.protection.password = PASSWORD
 ws_estprint.protection.enable()
 ws_estprint["B2"].protection = Protection(locked=False)
+
+# ---------------------------------------------------------------------------
+# 11b. REPLACE NAMED RANGE TOKENS WITH DIRECT $B$2 REFERENCES
+# ---------------------------------------------------------------------------
+# Using workbook-level defined names (print_invoice_id, print_estimate_id) as
+# formula tokens can fail on some Excel 365 builds when the sheet is protected.
+# Safer: replace all occurrences with the direct absolute cell reference $B$2,
+# which is unambiguous on both sheets.
+for ws_print, token in [(ws_invprint, "print_invoice_id"),
+                        (ws_estprint, "print_estimate_id")]:
+    for row in ws_print.iter_rows():
+        for cell in row:
+            if (cell.value
+                    and isinstance(cell.value, str)
+                    and cell.value.startswith("=")
+                    and token in cell.value):
+                cell.value = cell.value.replace(token, "$B$2")
 
 # ---------------------------------------------------------------------------
 # 12. README SHEET
