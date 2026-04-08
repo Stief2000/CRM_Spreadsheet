@@ -1,0 +1,321 @@
+<div class="ff-app">
+  <style>
+    body { margin: 0; }
+    .ff-app { font-family: Arial, sans-serif; background: #eef3f7; color: #243447; padding: 12px; }
+    .ff-hero { background: linear-gradient(145deg, #355a74, #4c718a); color: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .ff-title { font-size: 19px; font-weight: 700; }
+    .ff-sub { font-size: 12px; opacity: 0.9; margin: 4px 0 10px; }
+    .ff-chip { font-size: 11px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; padding: 8px 10px; }
+    .ff-actions { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin: 12px 0; }
+    .ff-btn { border: 1px solid #d7e0e8; background: #fff; border-radius: 10px; padding: 10px; text-align: left; cursor: pointer; }
+    .ff-btn.active { background: #355a74; color: #fff; border-color: #355a74; }
+    .ff-btn b { display: block; font-size: 12px; }
+    .ff-btn span { font-size: 10px; opacity: 0.88; }
+    .ff-context, .ff-panel, .ff-status { background: #fff; border: 1px solid #d7e0e8; border-radius: 12px; }
+    .ff-context { padding: 12px; margin-bottom: 10px; }
+    .ff-context b { display: block; font-size: 14px; margin-bottom: 4px; }
+    .ff-context span { font-size: 12px; color: #5f7081; line-height: 1.45; }
+    .ff-panel { display: none; padding: 12px; margin-bottom: 10px; }
+    .ff-panel.active { display: block; }
+    .ff-panel h3 { margin: 0 0 4px; font-size: 16px; }
+    .ff-panel p { margin: 0 0 8px; font-size: 12px; color: #5f7081; line-height: 1.45; }
+    .ff-note { font-size: 11px; color: #70808f; background: #f7fafc; border: 1px dashed #d7e0e8; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+    .ff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ff-full { grid-column: 1 / -1; }
+    label { display: block; font-size: 11px; font-weight: 700; color: #5f7081; margin-bottom: 4px; }
+    input, select, textarea { width: 100%; box-sizing: border-box; border: 1px solid #cad5df; border-radius: 8px; padding: 9px 10px; font-size: 12px; }
+    textarea { min-height: 70px; resize: vertical; }
+    .ff-help { font-size: 10px; color: #7b8a98; margin-top: 3px; line-height: 1.35; }
+    .ff-submit { margin-top: 12px; width: 100%; border: none; border-radius: 10px; background: #355a74; color: #fff; padding: 11px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .ff-status { padding: 10px; font-size: 12px; line-height: 1.4; color: #5f7081; }
+    .ff-status.success { background: #e7f4ec; border-color: #67a27c; color: #2e6842; }
+    .ff-status.error { background: #fce8e6; border-color: #d96b5d; color: #8f3024; }
+  </style>
+
+  <div class="ff-hero">
+    <div class="ff-title">FreelanceFlow</div>
+    <div class="ff-sub">Sidebar-first CRM and invoicing workflow for Google Sheets</div>
+    <div class="ff-chip" id="sheetHint">Loading active sheet...</div>
+  </div>
+
+  <div class="ff-actions">
+    <button class="ff-btn" data-panel-btn="invoice" onclick="showPanel('invoice')"><b>Invoice</b><span>Create invoice or estimate</span></button>
+    <button class="ff-btn" data-panel-btn="line" onclick="showPanel('line')"><b>Invoice Line</b><span>Add billable lines</span></button>
+    <button class="ff-btn" data-panel-btn="payment" onclick="showPanel('payment')"><b>Payment</b><span>Record money received</span></button>
+    <button class="ff-btn" data-panel-btn="client" onclick="showPanel('client')"><b>Client</b><span>Add customer details</span></button>
+    <button class="ff-btn" data-panel-btn="item" onclick="showPanel('item')"><b>Item</b><span>Save reusable services</span></button>
+    <button class="ff-btn" data-panel-btn="followup" onclick="showPanel('followup')"><b>Follow-up</b><span>Log reminder activity</span></button>
+  </div>
+
+  <div class="ff-context"><b id="contextTitle"></b><span id="contextCopy"></span></div>
+
+  <form id="panel-invoice" class="ff-panel" onsubmit="submitForm(event,'submitInvoiceForm')">
+    <h3>Create Invoice / Estimate</h3>
+    <p>Document IDs are assigned automatically. Save here, then add line items in the Invoice Line panel.</p>
+    <div class="ff-note">New invoices are saved as drafts. Add at least one line before sending or collecting payment.</div>
+    <div class="ff-grid">
+      <div><label>Document Type</label><select id="invoice-docType" name="docType"><option>Invoice</option><option>Estimate</option></select></div>
+      <div><label>Client</label><select id="invoice-clientId" name="clientId" required></select></div>
+      <div><label>Issue Date</label><input id="invoice-issueDate" type="date" name="issueDate" required></div>
+      <div><label>Due Date</label><input id="invoice-dueDate" type="date" name="dueDate"><div class="ff-help">Due date cannot be earlier than the issue date.</div></div>
+      <div class="ff-full"><label>Payment Terms</label><input id="invoice-terms" name="terms" value="Net 30"></div>
+      <div class="ff-full"><label>Client Note</label><textarea id="invoice-clientNote" name="clientNote"></textarea></div>
+      <div class="ff-full"><label>Internal Note</label><textarea id="invoice-internalNote" name="internalNote"></textarea></div>
+    </div>
+    <button class="ff-submit" type="submit">Save Invoice / Estimate</button>
+  </form>
+
+  <form id="panel-line" class="ff-panel" onsubmit="submitForm(event,'submitInvoiceLineForm')">
+    <h3>Add Invoice Line</h3>
+    <p>Use a catalog item when possible. Sort order is assigned automatically if left blank.</p>
+    <div class="ff-grid">
+      <div><label>Invoice / Estimate</label><select id="line-invoiceId" name="invoiceId" required></select></div>
+      <div><label>Catalog Item</label><select id="line-itemId" name="itemId"></select><div class="ff-help">Leave on custom line if this row is not tied to an item.</div></div>
+      <div><label>Sort Order</label><input id="line-sortOrder" name="sortOrder" type="number" min="1" step="1" placeholder="Auto"></div>
+      <div><label>Quantity</label><input id="line-qty" name="qty" type="number" min="0.01" step="0.01" value="1"></div>
+      <div><label>Unit Type</label><select id="line-unitType" name="unitType"></select></div>
+      <div><label>Unit Rate</label><input id="line-rate" name="rate" type="number" min="0" step="0.01" placeholder="Auto from item"></div>
+      <div><label>Discount %</label><input id="line-discount" name="discount" type="number" min="0" step="0.01" value="0"></div>
+      <div><label>Tax %</label><input id="line-tax" name="tax" type="number" min="0" step="0.01" placeholder="Auto from item"></div>
+      <div class="ff-full"><label>Description</label><textarea id="line-descr" name="descr"></textarea></div>
+    </div>
+    <button class="ff-submit" type="submit">Save Invoice Line</button>
+  </form>
+
+  <form id="panel-payment" class="ff-panel" onsubmit="submitForm(event,'submitPaymentForm')">
+    <h3>Record Payment</h3>
+    <p>Only real invoices with a remaining balance are shown here. Payment IDs are assigned automatically.</p>
+    <div class="ff-grid">
+      <div><label>Invoice</label><select id="payment-invoiceId" name="invoiceId" required></select><div class="ff-help" id="payment-hint">Choose an invoice to view its remaining balance.</div></div>
+      <div><label>Payment Date</label><input id="payment-date" type="date" name="paymentDate" required></div>
+      <div><label>Amount Received</label><input id="payment-amount" name="amount" type="number" min="0.01" step="0.01" required></div>
+      <div><label>Payment Method</label><select id="payment-method" name="method"></select></div>
+      <div class="ff-full"><label>Reference</label><input id="payment-reference" name="reference"></div>
+      <div class="ff-full"><label>Notes</label><textarea id="payment-notes" name="notes"></textarea></div>
+    </div>
+    <button class="ff-submit" type="submit">Save Payment</button>
+  </form>
+
+  <form id="panel-client" class="ff-panel" onsubmit="submitForm(event,'submitClientForm')">
+    <h3>Add Client</h3>
+    <p>Client IDs are generated automatically. Save billing details here so invoices and reminders print cleanly.</p>
+    <div class="ff-grid">
+      <div><label>Client Name</label><input id="client-name" name="clientName" required></div>
+      <div><label>Contact Name</label><input id="client-contact" name="contact"></div>
+      <div><label>Email</label><input id="client-email" name="email" type="email"></div>
+      <div><label>Phone</label><input id="client-phone" name="phone"></div>
+      <div><label>Status</label><select id="client-status" name="status"></select></div>
+      <div><label>Country</label><input id="client-country" name="country" value="USA"></div>
+      <div><label>Address Line 1</label><input id="client-line1" name="line1"></div>
+      <div><label>Address Line 2</label><input id="client-line2" name="line2"></div>
+      <div><label>City</label><input id="client-city" name="city"></div>
+      <div><label>State / Region</label><input id="client-state" name="state"></div>
+      <div><label>Postal Code</label><input id="client-postal" name="postalCode"></div>
+      <div class="ff-full"><label>Notes</label><textarea id="client-notes" name="notes"></textarea></div>
+    </div>
+    <button class="ff-submit" type="submit">Save Client</button>
+  </form>
+
+  <form id="panel-item" class="ff-panel" onsubmit="submitForm(event,'submitItemForm')">
+    <h3>Add Item</h3>
+    <p>Items make invoice creation faster and more consistent. Item IDs are generated automatically.</p>
+    <div class="ff-grid">
+      <div><label>Item Name</label><input id="item-name" name="itemName" required></div>
+      <div><label>Default Rate</label><input id="item-rate" name="rate" type="number" min="0" step="0.01" value="0"></div>
+      <div><label>Unit Type</label><select id="item-unitType" name="unitType"></select></div>
+      <div><label>Default Tax %</label><input id="item-tax" name="tax" type="number" min="0" step="0.01" value="0"></div>
+      <div><label>Status</label><select id="item-status" name="status"></select></div>
+      <div class="ff-full"><label>Description</label><textarea id="item-descr" name="descr"></textarea></div>
+    </div>
+    <button class="ff-submit" type="submit">Save Item</button>
+  </form>
+
+  <form id="panel-followup" class="ff-panel" onsubmit="submitForm(event,'submitFollowUpForm')">
+    <h3>Log Follow-up</h3>
+    <p>Only unpaid, non-void invoices are shown here. Follow-up IDs are assigned automatically.</p>
+    <div class="ff-grid">
+      <div><label>Invoice</label><select id="followup-invoiceId" name="invoiceId" required></select></div>
+      <div><label>Follow-up Date</label><input id="followup-date" type="date" name="followUpDate" required></div>
+      <div><label>Channel</label><select id="followup-channel" name="channel"></select></div>
+      <div><label>Outcome</label><select id="followup-outcome" name="outcome"></select></div>
+      <div><label>Contacted Person</label><input id="followup-contacted" name="contacted"></div>
+      <div><label>Next Follow-up Date</label><input id="followup-next" type="date" name="nextDate"></div>
+      <div><label>Resolved</label><select id="followup-resolved" name="resolved"><option value="">Open</option><option value="Yes">Yes</option></select></div>
+      <div class="ff-full"><label>Notes</label><textarea id="followup-notes" name="notes"></textarea></div>
+    </div>
+    <button class="ff-submit" type="submit">Save Follow-up</button>
+  </form>
+
+  <div id="status" class="ff-status">The sidebar follows your active sheet automatically. Switch tabs and the matching form stays in view.</div>
+</div>
+
+<script>
+  const SHEETS = <?!= sheetNames ?>;
+  const PANEL_META = {
+    invoice: ["Invoice / Estimate Entry", "You are on the document header sheet. Save the document here, then add line items in the Invoice Line panel."],
+    line: ["Invoice Line Entry", "You are on the line-item sheet. Use catalog items when possible to keep pricing and tax defaults consistent."],
+    payment: ["Payment Entry", "You are on the payments sheet. Only open invoices with a real balance are offered here."],
+    client: ["Client Entry", "You are on the clients sheet. Add billing details here so print sheets fill automatically."],
+    item: ["Item Entry", "You are on the items sheet. Save reusable services and products here."],
+    followup: ["Follow-up Entry", "You are on the follow-up log. Track reminder and collections activity for unpaid invoices here."]
+  };
+
+  let sidebarContext = <?!= initialContext ?>;
+  let currentPanel = sidebarContext.defaultPanel || 'invoice';
+
+  function panelForSheet(sheetName) {
+    switch (sheetName) {
+      case SHEETS.clients: return 'client';
+      case SHEETS.items: return 'item';
+      case SHEETS.invoices: return 'invoice';
+      case SHEETS.invoiceLines: return 'line';
+      case SHEETS.payments: return 'payment';
+      case SHEETS.followUps: return 'followup';
+      default: return 'invoice';
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function setStatus(message, kind) {
+    const el = document.getElementById('status');
+    el.className = 'ff-status' + (kind ? ' ' + kind : '');
+    el.textContent = message || '';
+  }
+
+  function fillSelect(id, options, placeholder, keepSelection) {
+    const el = document.getElementById(id);
+    const previous = keepSelection ? el.value : '';
+    let html = placeholder !== null ? '<option value="">' + escapeHtml(placeholder || 'Select') + '</option>' : '';
+    (options || []).forEach(opt => {
+      html += '<option value="' + escapeHtml(opt.value) + '">' + escapeHtml(opt.label) + '</option>';
+    });
+    el.innerHTML = html;
+    el.disabled = (options || []).length === 0;
+    if (previous && Array.from(el.options).some(opt => opt.value === previous)) el.value = previous;
+  }
+
+  function showPanel(name) {
+    currentPanel = name;
+    document.querySelectorAll('.ff-panel').forEach(el => el.classList.toggle('active', el.id === 'panel-' + name));
+    document.querySelectorAll('[data-panel-btn]').forEach(el => el.classList.toggle('active', el.getAttribute('data-panel-btn') === name));
+    document.getElementById('contextTitle').textContent = PANEL_META[name][0];
+    document.getElementById('contextCopy').textContent = PANEL_META[name][1];
+  }
+
+  function resetPanel(panel) {
+    const form = document.getElementById('panel-' + panel);
+    if (form) form.reset();
+    if (panel === 'invoice') {
+      document.getElementById('invoice-terms').value = 'Net 30';
+      document.getElementById('invoice-docType').value = 'Invoice';
+    }
+    if (panel === 'line') {
+      document.getElementById('line-qty').value = '1';
+      document.getElementById('line-discount').value = '0';
+    }
+    if (panel === 'item') {
+      document.getElementById('item-rate').value = '0';
+      document.getElementById('item-tax').value = '0';
+    }
+  }
+
+  function itemMap() {
+    return (sidebarContext.optionMaps && sidebarContext.optionMaps.itemsById) || {};
+  }
+
+  function invoiceMap() {
+    return (sidebarContext.optionMaps && sidebarContext.optionMaps.invoicesById) || {};
+  }
+
+  function applyItemDefaults() {
+    const item = itemMap()[document.getElementById('line-itemId').value];
+    if (!item) return;
+    if (!document.getElementById('line-descr').value.trim()) document.getElementById('line-descr').value = item.description || item.itemName || '';
+    if (!document.getElementById('line-unitType').value.trim()) document.getElementById('line-unitType').value = item.unitType || 'Hour';
+    if (!document.getElementById('line-rate').value.trim()) document.getElementById('line-rate').value = item.rateDisplay;
+    if (!document.getElementById('line-tax').value.trim()) document.getElementById('line-tax').value = item.taxRateDisplay;
+  }
+
+  function updatePaymentHint() {
+    const invoice = invoiceMap()[document.getElementById('payment-invoiceId').value];
+    document.getElementById('payment-hint').textContent = invoice
+      ? 'Remaining balance: ' + invoice.balanceDisplay + ' | Status: ' + invoice.status
+      : 'Choose an invoice to view its remaining balance.';
+  }
+
+  function hydrate(context, keepSelection) {
+    sidebarContext = context || sidebarContext;
+    document.getElementById('sheetHint').textContent = sidebarContext.activeSheetName || 'Unknown sheet';
+    fillSelect('invoice-clientId', sidebarContext.options.clients, 'Select an active client', keepSelection);
+    fillSelect('line-invoiceId', sidebarContext.options.invoicesAll, 'Select an invoice or estimate', keepSelection);
+    fillSelect('line-itemId', sidebarContext.options.items, 'Custom line (no catalog item)', keepSelection);
+    fillSelect('payment-invoiceId', sidebarContext.options.invoicesForPayments, 'Select an open invoice', keepSelection);
+    fillSelect('followup-invoiceId', sidebarContext.options.invoicesForFollowUps, 'Select an unpaid invoice', keepSelection);
+    fillSelect('line-unitType', sidebarContext.options.unitTypes, null, keepSelection);
+    fillSelect('payment-method', sidebarContext.options.paymentMethods, null, keepSelection);
+    fillSelect('client-status', sidebarContext.options.activeStatus, null, keepSelection);
+    fillSelect('item-status', sidebarContext.options.activeStatus, null, keepSelection);
+    fillSelect('item-unitType', sidebarContext.options.unitTypes, null, keepSelection);
+    fillSelect('followup-channel', sidebarContext.options.followUpChannels, null, keepSelection);
+    fillSelect('followup-outcome', sidebarContext.options.followUpOutcomes, null, keepSelection);
+    if (!document.getElementById('line-unitType').value) document.getElementById('line-unitType').value = 'Hour';
+    if (!document.getElementById('payment-method').value) document.getElementById('payment-method').value = 'Bank Transfer';
+    if (!document.getElementById('client-status').value) document.getElementById('client-status').value = 'Active';
+    if (!document.getElementById('item-status').value) document.getElementById('item-status').value = 'Active';
+    if (!document.getElementById('item-unitType').value) document.getElementById('item-unitType').value = 'Hour';
+    if (!document.getElementById('followup-channel').value) document.getElementById('followup-channel').value = 'Email';
+    if (!document.getElementById('followup-outcome').value) document.getElementById('followup-outcome').value = 'No Response';
+    updatePaymentHint();
+  }
+
+  function refreshContext(keepSelection) {
+    google.script.run
+      .withSuccessHandler(ctx => {
+        hydrate(ctx, keepSelection !== false);
+        const target = panelForSheet(ctx.activeSheetName || '');
+        if (target !== currentPanel) showPanel(target);
+      })
+      .withFailureHandler(err => setStatus(err && err.message ? err.message : String(err), 'error'))
+      .getSidebarContext();
+  }
+
+  function submitForm(event, fnName) {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target).entries());
+    setStatus('Saving...');
+    google.script.run
+      .withSuccessHandler(msg => {
+        resetPanel(currentPanel);
+        refreshContext(false);
+        setStatus(msg || 'Saved.', 'success');
+      })
+      .withFailureHandler(err => setStatus(err && err.message ? err.message : String(err), 'error'))[fnName](data);
+  }
+
+  document.getElementById('line-itemId').addEventListener('change', applyItemDefaults);
+  document.getElementById('payment-invoiceId').addEventListener('change', updatePaymentHint);
+
+  hydrate(sidebarContext, false);
+  showPanel(sidebarContext.defaultPanel || 'invoice');
+
+  function syncPanelToSheet() {
+    google.script.run
+      .withSuccessHandler(ctx => {
+        const target = panelForSheet((ctx && ctx.activeSheetName) || '');
+        hydrate(ctx, true);
+        if (target !== currentPanel) showPanel(target);
+      })
+      .withFailureHandler(err => setStatus(err && err.message ? err.message : String(err), 'error'))
+      .getSidebarContext();
+  }
+
+  setInterval(syncPanelToSheet, 1200);
+</script>

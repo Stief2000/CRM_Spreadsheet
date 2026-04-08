@@ -15,196 +15,33 @@ const ID_PREFIX = {
   followUps: "FU",
 };
 
+const START_ROWS = { clients: 2, items: 2, invoices: 4, invoiceLines: 2, payments: 2, followUps: 2 };
+const UNIT_TYPES = ["Hour", "Day", "Project", "Item", "Word", "Page", "Session", "Other"];
+const PAYMENT_METHODS = ["Bank Transfer", "Card", "PayPal", "Stripe", "Cash", "Check", "Venmo", "Zelle", "Other"];
+const FOLLOW_UP_CHANNELS = ["Email", "Phone", "SMS", "Letter", "In-Person"];
+const FOLLOW_UP_OUTCOMES = ["No Response", "Promise to Pay", "Disputed", "Payment Received", "Arrangement Made", "Other"];
+const ACTIVE_STATUS = ["Active", "Inactive"];
+const DOC_TYPES = ["Invoice", "Estimate"];
+const PROTECTION_TAG = "FreelanceFlow:";
+
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("FreelanceFlow")
-    .addItem("Show Action Panel", "showActionSidebar")
+    .addItem("Open Action Sidebar", "showActionSidebar")
     .addSeparator()
-    .addItem("Add Client", "addClientPopup")
-    .addItem("Add Item", "addItemPopup")
-    .addItem("Add Invoice", "addInvoicePopup")
-    .addItem("Add Invoice Line", "addInvoiceLinePopup")
-    .addItem("Add Payment", "addPaymentPopup")
-    .addItem("Add Follow-up", "addFollowUpPopup")
+    .addItem("Reapply Sheet Safeguards", "reapplySheetSafeguards")
     .addToUi();
+  try {
+    applyFreelanceFlowSafeguards_(false);
+  } catch (_err) {}
   showActionSidebar();
 }
 
 function showActionSidebar() {
-  const defaultPanel = defaultPanelForSheet_(SpreadsheetApp.getActive().getActiveSheet().getName());
-  const html = HtmlService.createHtmlOutput(`
-    <div style="font-family:Arial,sans-serif;padding:12px;background:#f7fafc;color:#243447;">
-      <style>
-        .ff-actions { display:grid; gap:8px; margin:12px 0; }
-        .ff-actions button { padding:10px; border:none; border-radius:8px; color:#fff; cursor:pointer; text-align:left; }
-        .ff-panel { display:none; background:#fff; border:1px solid #d9e2ea; border-radius:10px; padding:10px; margin-bottom:10px; }
-        .ff-panel.active { display:block; }
-        .ff-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-        .ff-grid.full { grid-template-columns:1fr; }
-        label { display:block; font-size:11px; color:#5b6b79; margin-bottom:2px; }
-        input, select, textarea { width:100%; box-sizing:border-box; padding:8px; border:1px solid #cfd8e3; border-radius:6px; font-size:12px; }
-        textarea { min-height:64px; resize:vertical; }
-        .ff-submit { margin-top:10px; background:#355a74; color:#fff; border:none; border-radius:8px; padding:10px; width:100%; cursor:pointer; }
-        #status { margin-top:10px; font-size:12px; color:#5b6b79; }
-      </style>
-      <div style="font-size:18px;font-weight:700;margin-bottom:6px;">FreelanceFlow</div>
-      <div style="font-size:12px;color:#5b6b79;">Multi-field actions for Google Sheets</div>
-      <div id="sheetHint" style="font-size:11px;color:#7a8793;margin-top:4px;"></div>
-      <div class="ff-actions">
-        <button style="background:#355a74" onclick="showPanel('invoice')">Invoice</button>
-        <button style="background:#4d7a94" onclick="showPanel('line')">Invoice Line</button>
-        <button style="background:#5d8f72" onclick="showPanel('payment')">Payment</button>
-        <button style="background:#64748b" onclick="showPanel('client')">Client</button>
-        <button style="background:#7b8794" onclick="showPanel('item')">Item</button>
-        <button style="background:#9a6b53" onclick="showPanel('followup')">Follow-up</button>
-      </div>
-
-      <form id="panel-invoice" class="ff-panel" onsubmit="submitForm(event, 'submitInvoiceForm')">
-        <div class="ff-grid">
-          <div><label>InvoiceID</label><input name="invoiceId" placeholder="Leer = auto" /></div>
-          <div><label>DocType</label><select name="docType"><option>Invoice</option><option>Estimate</option></select></div>
-          <div><label>ClientID</label><input name="clientId" placeholder="CLT-001" required /></div>
-          <div><label>IssueDate</label><input type="date" name="issueDate" required /></div>
-          <div><label>DueDate</label><input type="date" name="dueDate" /></div>
-          <div><label>PaymentTerms</label><input name="terms" value="Net 30" /></div>
-        </div>
-        <div class="ff-grid full">
-          <div><label>ClientNote</label><textarea name="clientNote"></textarea></div>
-          <div><label>InternalNote</label><textarea name="internalNote"></textarea></div>
-        </div>
-        <button class="ff-submit" type="submit">Save Invoice</button>
-      </form>
-
-      <form id="panel-line" class="ff-panel" onsubmit="submitForm(event, 'submitInvoiceLineForm')">
-        <div class="ff-grid">
-          <div><label>InvoiceID</label><input name="invoiceId" placeholder="INV-008" required /></div>
-          <div><label>SortOrder</label><input name="sortOrder" placeholder="Leer = auto" /></div>
-          <div><label>ItemID</label><input name="itemId" placeholder="ITM-001" /></div>
-          <div><label>Quantity</label><input name="qty" value="1" /></div>
-          <div><label>Discount %</label><input name="discount" value="0" /></div>
-          <div><label>Tax %</label><input name="tax" placeholder="Leer = aus Item" /></div>
-          <div><label>UnitType</label><input name="unitType" placeholder="Leer = aus Item" /></div>
-          <div><label>UnitRate</label><input name="rate" placeholder="Leer = aus Item" /></div>
-        </div>
-        <div class="ff-grid full">
-          <div><label>Description</label><textarea name="descr" placeholder="Leer = aus Item"></textarea></div>
-        </div>
-        <button class="ff-submit" type="submit">Save Invoice Line</button>
-      </form>
-
-      <form id="panel-payment" class="ff-panel" onsubmit="submitForm(event, 'submitPaymentForm')">
-        <div class="ff-grid">
-          <div><label>PaymentID</label><input name="paymentId" placeholder="Leer = auto" /></div>
-          <div><label>InvoiceID</label><input name="invoiceId" placeholder="INV-008" required /></div>
-          <div><label>PaymentDate</label><input type="date" name="paymentDate" required /></div>
-          <div><label>Amount</label><input name="amount" value="0" required /></div>
-          <div><label>Method</label><select name="method"><option>Bank Transfer</option><option>Card</option><option>PayPal</option><option>Stripe</option><option>Cash</option><option>Check</option><option>Venmo</option><option>Zelle</option><option>Other</option></select></div>
-          <div><label>Reference</label><input name="reference" /></div>
-        </div>
-        <div class="ff-grid full">
-          <div><label>Notes</label><textarea name="notes"></textarea></div>
-        </div>
-        <button class="ff-submit" type="submit">Save Payment</button>
-      </form>
-
-      <form id="panel-client" class="ff-panel" onsubmit="submitForm(event, 'submitClientForm')">
-        <div class="ff-grid">
-          <div><label>ClientID</label><input name="clientId" placeholder="Leer = auto" /></div>
-          <div><label>ClientName</label><input name="clientName" required /></div>
-          <div><label>ContactName</label><input name="contact" /></div>
-          <div><label>Email</label><input name="email" /></div>
-          <div><label>Phone</label><input name="phone" /></div>
-          <div><label>Status</label><select name="status"><option>Active</option><option>Inactive</option></select></div>
-        </div>
-        <div class="ff-grid full">
-          <div><label>Notes</label><textarea name="notes"></textarea></div>
-        </div>
-        <button class="ff-submit" type="submit">Save Client</button>
-      </form>
-
-      <form id="panel-item" class="ff-panel" onsubmit="submitForm(event, 'submitItemForm')">
-        <div class="ff-grid">
-          <div><label>ItemID</label><input name="itemId" placeholder="Leer = auto" /></div>
-          <div><label>ItemName</label><input name="itemName" required /></div>
-          <div><label>DefaultRate</label><input name="rate" value="0" /></div>
-          <div><label>UnitType</label><input name="unitType" value="Hour" /></div>
-          <div><label>DefaultTaxRate %</label><input name="tax" value="0" /></div>
-          <div><label>Status</label><select name="status"><option>Active</option><option>Inactive</option></select></div>
-        </div>
-        <div class="ff-grid full">
-          <div><label>Description</label><textarea name="descr"></textarea></div>
-        </div>
-        <button class="ff-submit" type="submit">Save Item</button>
-      </form>
-
-      <form id="panel-followup" class="ff-panel" onsubmit="submitForm(event, 'submitFollowUpForm')">
-        <div class="ff-grid">
-          <div><label>FollowUpID</label><input name="id" placeholder="Leer = auto" /></div>
-          <div><label>InvoiceID</label><input name="invoiceId" placeholder="INV-008" required /></div>
-          <div><label>FollowUpDate</label><input type="date" name="followUpDate" required /></div>
-          <div><label>Channel</label><input name="channel" value="Email" /></div>
-          <div><label>ContactedPerson</label><input name="contacted" /></div>
-          <div><label>Outcome</label><input name="outcome" value="No Response" /></div>
-          <div><label>NextFollowUpDate</label><input type="date" name="nextDate" /></div>
-          <div><label>Resolved</label><select name="resolved"><option value=""></option><option value="Yes">Yes</option></select></div>
-        </div>
-        <div class="ff-grid full">
-          <div><label>Notes</label><textarea name="notes"></textarea></div>
-        </div>
-        <button class="ff-submit" type="submit">Save Follow-up</button>
-      </form>
-
-      <div id="status"></div>
-    </div>
-    <script>
-      const defaultPanel = ${JSON.stringify(defaultPanel)};
-      let currentPanel = defaultPanel;
-      function panelForSheet(sheetName) {
-        switch (sheetName) {
-          case ${JSON.stringify(SHEETS.clients)}: return 'client';
-          case ${JSON.stringify(SHEETS.items)}: return 'item';
-          case ${JSON.stringify(SHEETS.invoices)}: return 'invoice';
-          case ${JSON.stringify(SHEETS.invoiceLines)}: return 'line';
-          case ${JSON.stringify(SHEETS.payments)}: return 'payment';
-          case ${JSON.stringify(SHEETS.followUps)}: return 'followup';
-          default: return 'invoice';
-        }
-      }
-      function showPanel(name) {
-        document.querySelectorAll('.ff-panel').forEach(el => el.classList.remove('active'));
-        document.getElementById('panel-' + name).classList.add('active');
-        currentPanel = name;
-      }
-      function submitForm(event, fnName) {
-        event.preventDefault();
-        const form = event.target;
-        const data = Object.fromEntries(new FormData(form).entries());
-        document.getElementById('status').textContent = 'Saving...';
-        google.script.run
-          .withSuccessHandler(msg => {
-            document.getElementById('status').textContent = msg || 'Saved.';
-          })
-          .withFailureHandler(err => {
-            document.getElementById('status').textContent = err.message || String(err);
-          })[fnName](data);
-      }
-      function syncPanelToSheet() {
-        google.script.run
-          .withSuccessHandler(sheetName => {
-            document.getElementById('sheetHint').textContent = sheetName ? ('Active sheet: ' + sheetName) : '';
-            const targetPanel = panelForSheet(sheetName || '');
-            if (targetPanel !== currentPanel) showPanel(targetPanel);
-          })
-          .withFailureHandler(err => {
-            document.getElementById('sheetHint').textContent = 'Sync error: ' + (err.message || String(err));
-          })
-          .getActiveSheetName();
-      }
-      showPanel(defaultPanel);
-      syncPanelToSheet();
-      setInterval(syncPanelToSheet, 1200);
-    </script>
-  `).setTitle("FreelanceFlow");
+  const template = HtmlService.createTemplateFromFile("Sidebar");
+  template.initialContext = JSON.stringify(getSidebarContext_());
+  template.sheetNames = JSON.stringify(SHEETS);
+  const html = template.evaluate().setTitle("FreelanceFlow");
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
@@ -227,8 +64,8 @@ function defaultPanelForSheet_(sheetName) {
   }
 }
 
-function getActiveSheetName() {
-  return SpreadsheetApp.getActive().getActiveSheet().getName();
+function getSidebarContext() {
+  return getSidebarContext_();
 }
 
 function nextEmptyRow_(sheet, col, startRow) {
@@ -239,18 +76,6 @@ function nextEmptyRow_(sheet, col, startRow) {
     if (String(values[i][0] || "").trim() === "") return startRow + i;
   }
   return last + 1;
-}
-
-function prompt_(ui, title, label, defaultValue) {
-  const res = ui.prompt(title, label, ui.ButtonSet.OK_CANCEL);
-  if (res.getSelectedButton() !== ui.Button.OK) return null;
-  const text = (res.getResponseText() || "").trim();
-  if (!text && defaultValue !== undefined) return defaultValue;
-  return text;
-}
-
-function alert_(message) {
-  SpreadsheetApp.getUi().alert(message);
 }
 
 function requireSheet_(name) {
@@ -280,85 +105,287 @@ function nextId_(sheet, prefix, startRow) {
   return prefix + "-" + String(maxNum + 1).padStart(3, "0");
 }
 
-function promptId_(ui, title, label, sheet, prefix, startRow) {
-  const suggested = nextId_(sheet, prefix, startRow);
-  const value = prompt_(ui, title, label + " Leave blank for " + suggested + ".", "");
-  if (value === null) return null;
-  const id = value || suggested;
-  if (existingValues_(sheet, 1, startRow).has(id)) {
-    alert_("ID already exists: " + id);
-    return null;
-  }
-  return id;
+function cleanString_(value) {
+  return String(value == null ? "" : value).trim();
 }
 
-function requireExisting_(sheet, value, label, col, startRow) {
-  const trimmed = String(value || "").trim();
-  if (!trimmed) {
-    alert_(label + " is required.");
-    return false;
-  }
-  if (!existingValues_(sheet, col, startRow).has(trimmed)) {
-    alert_(label + ' not found: "' + trimmed + '"');
-    return false;
-  }
-  return true;
+function toNumber_(value) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function numberString_(value) {
+  return toNumber_(value).toFixed(2);
+}
+
+function dateDisplay_(value) {
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return "";
+  return Utilities.formatDate(value, Session.getScriptTimeZone() || "UTC", "yyyy-MM-dd");
+}
+
+function option_(value, label) {
+  return { value: String(value || ""), label: String(label || "") };
+}
+
+function arrayToMap_(rows, keyField, mapper) {
+  return rows.reduce((acc, row) => {
+    acc[row[keyField]] = mapper ? mapper(row) : row;
+    return acc;
+  }, {});
+}
+
+function settingsMap_() {
+  const sheet = requireSheet_("Settings");
+  const last = sheet.getLastRow();
+  if (last < 2) return {};
+  return sheet.getRange(2, 1, last - 1, 2).getValues().reduce((acc, row) => {
+    const key = cleanString_(row[0]);
+    if (key) acc[key] = row[1];
+    return acc;
+  }, {});
+}
+
+function clientRecords_() {
+  const sheet = requireSheet_(SHEETS.clients);
+  const last = sheet.getLastRow();
+  if (last < START_ROWS.clients) return [];
+  return sheet.getRange(START_ROWS.clients, 1, last - START_ROWS.clients + 1, 13).getValues()
+    .map(row => {
+      const id = cleanString_(row[0]);
+      if (!id) return null;
+      return {
+        id: id,
+        clientName: cleanString_(row[1]),
+        contactName: cleanString_(row[2]),
+        email: cleanString_(row[3]),
+        phone: cleanString_(row[4]),
+        addressLine1: cleanString_(row[5]),
+        addressLine2: cleanString_(row[6]),
+        city: cleanString_(row[7]),
+        state: cleanString_(row[8]),
+        postalCode: cleanString_(row[9]),
+        country: cleanString_(row[10]),
+        notes: cleanString_(row[11]),
+        activeStatus: cleanString_(row[12]) || "Active",
+        isActive: cleanString_(row[12]) !== "Inactive",
+      };
+    })
+    .filter(Boolean);
+}
+
+function itemRecords_() {
+  const sheet = requireSheet_(SHEETS.items);
+  const last = sheet.getLastRow();
+  if (last < START_ROWS.items) return [];
+  return sheet.getRange(START_ROWS.items, 1, last - START_ROWS.items + 1, 7).getValues()
+    .map(row => {
+      const id = cleanString_(row[0]);
+      if (!id) return null;
+      return {
+        id: id,
+        itemName: cleanString_(row[1]),
+        description: cleanString_(row[2]),
+        rate: toNumber_(row[3]),
+        unitType: cleanString_(row[4]) || "Hour",
+        taxRate: toNumber_(row[5]),
+        activeStatus: cleanString_(row[6]) || "Active",
+        isActive: cleanString_(row[6]) !== "Inactive",
+      };
+    })
+    .filter(Boolean);
+}
+
+function invoiceLineCounts_() {
+  const sheet = requireSheet_(SHEETS.invoiceLines);
+  const last = sheet.getLastRow();
+  const counts = {};
+  if (last < START_ROWS.invoiceLines) return counts;
+  sheet.getRange(START_ROWS.invoiceLines, 1, last - START_ROWS.invoiceLines + 1, 1).getValues().forEach(row => {
+    const invoiceId = cleanString_(row[0]);
+    if (!invoiceId) return;
+    counts[invoiceId] = (counts[invoiceId] || 0) + 1;
+  });
+  return counts;
+}
+
+function invoiceRecords_(clients) {
+  const sheet = requireSheet_(SHEETS.invoices);
+  const last = sheet.getLastRow();
+  if (last < START_ROWS.invoices) return [];
+  const clientMap = arrayToMap_(clients || clientRecords_(), "id");
+  const lineCounts = invoiceLineCounts_();
+  return sheet.getRange(START_ROWS.invoices, 1, last - START_ROWS.invoices + 1, 14).getValues()
+    .map(row => {
+      const id = cleanString_(row[0]);
+      if (!id) return null;
+      const clientId = cleanString_(row[2]);
+      const client = clientMap[clientId] || null;
+      const docType = cleanString_(row[1]) || "Invoice";
+      const status = cleanString_(row[13]) || "Draft";
+      const balance = toNumber_(row[12]);
+      const lineCount = lineCounts[id] || 0;
+      return {
+        id: id,
+        docType: docType,
+        clientId: clientId,
+        clientName: client ? client.clientName : clientId,
+        clientIsActive: client ? client.isActive : false,
+        total: toNumber_(row[10]),
+        totalPaid: toNumber_(row[11]),
+        balance: balance,
+        status: status,
+        issueDate: dateDisplay_(row[3]),
+        dueDate: dateDisplay_(row[5]),
+        lineCount: lineCount,
+        voidFlag: cleanString_(row[9]) === "Yes",
+        canAcceptPayment: docType === "Invoice" && status !== "Void" && balance > 0 && lineCount > 0,
+        canFollowUp: docType === "Invoice" && status !== "Void" && balance > 0 && lineCount > 0,
+      };
+    })
+    .filter(Boolean);
+}
+
+function invoiceLabel_(record, currencySymbol, includeBalance) {
+  let label = record.id + " - " + (record.clientName || record.clientId || "Unknown client") + " - " + record.docType + " - " + record.status;
+  if (includeBalance) label += " - Balance " + currencySymbol + numberString_(record.balance);
+  return label;
+}
+
+function getSidebarContext_() {
+  SpreadsheetApp.flush();
+  const activeSheetName = SpreadsheetApp.getActive().getActiveSheet().getName();
+  const settings = settingsMap_();
+  const clients = clientRecords_();
+  const items = itemRecords_();
+  const invoices = invoiceRecords_(clients);
+  const currencySymbol = cleanString_(settings.CurrencySymbol) || "$";
+  return {
+    activeSheetName: activeSheetName,
+    defaultPanel: defaultPanelForSheet_(activeSheetName),
+    options: {
+      clients: clients.filter(r => r.isActive).map(r => option_(r.id, r.id + " - " + r.clientName)),
+      items: [option_("", "Custom line (no catalog item)")].concat(items.filter(r => r.isActive).map(r => option_(r.id, r.id + " - " + r.itemName))),
+      invoicesAll: invoices.map(r => option_(r.id, invoiceLabel_(r, currencySymbol, false))),
+      invoicesForPayments: invoices.filter(r => r.canAcceptPayment).map(r => option_(r.id, invoiceLabel_(r, currencySymbol, true))),
+      invoicesForFollowUps: invoices.filter(r => r.canFollowUp).map(r => option_(r.id, invoiceLabel_(r, currencySymbol, true))),
+      unitTypes: UNIT_TYPES.map(v => option_(v, v)),
+      paymentMethods: PAYMENT_METHODS.map(v => option_(v, v)),
+      followUpChannels: FOLLOW_UP_CHANNELS.map(v => option_(v, v)),
+      followUpOutcomes: FOLLOW_UP_OUTCOMES.map(v => option_(v, v)),
+      activeStatus: ACTIVE_STATUS.map(v => option_(v, v)),
+    },
+    optionMaps: {
+      itemsById: arrayToMap_(items, "id", item => ({
+        id: item.id,
+        itemName: item.itemName,
+        description: item.description,
+        unitType: item.unitType,
+        rateDisplay: numberString_(item.rate),
+        taxRateDisplay: numberString_(item.taxRate),
+      })),
+      invoicesById: arrayToMap_(invoices, "id", invoice => ({
+        id: invoice.id,
+        status: invoice.status,
+        balanceDisplay: currencySymbol + numberString_(invoice.balance),
+      })),
+    },
+  };
 }
 
 function normalizeDate_(input, label, required) {
-  const value = String(input || "").trim();
+  const value = cleanString_(input);
   if (!value) {
-    if (required) alert_(label + " is required in YYYY-MM-DD format.");
-    return required ? null : "";
+    if (required) throw new Error(label + " is required.");
+    return "";
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    alert_(label + " must use YYYY-MM-DD format.");
-    return null;
+    throw new Error(label + " must use YYYY-MM-DD format.");
   }
   const date = new Date(value + "T00:00:00");
   if (Number.isNaN(date.getTime())) {
-    alert_("Invalid date: " + value);
-    return null;
+    throw new Error(label + " is not a valid date.");
   }
   return value;
 }
 
 function normalizeNumber_(input, label, defaultValue, allowZero) {
-  const raw = String(input || "").trim();
+  const raw = cleanString_(input);
   if (!raw) return defaultValue;
   const num = Number(raw);
   if (!Number.isFinite(num)) {
-    alert_(label + " must be a number.");
-    return null;
+    throw new Error(label + " must be a number.");
   }
   if (!allowZero && num <= 0) {
-    alert_(label + " must be greater than 0.");
-    return null;
+    throw new Error(label + " must be greater than 0.");
   }
   if (allowZero && num < 0) {
-    alert_(label + " cannot be negative.");
-    return null;
+    throw new Error(label + " cannot be negative.");
   }
   return num;
 }
 
-function strictExisting_(sheet, value, label, col, startRow) {
-  if (!requireExisting_(sheet, value, label, col, startRow)) {
-    throw new Error(label + " is invalid.");
+function choiceOrThrow_(value, allowed, label, fallback) {
+  const candidate = cleanString_(value) || fallback || "";
+  if (!allowed.includes(candidate)) {
+    throw new Error(label + " must be one of: " + allowed.join(", ") + ".");
   }
-  return true;
+  return candidate;
 }
 
-function strictDate_(input, label, required) {
-  const value = normalizeDate_(input, label, required);
-  if (value === null) throw new Error(label + " is invalid.");
-  return value;
+function clientRecordOrThrow_(clientId) {
+  const record = arrayToMap_(clientRecords_(), "id")[cleanString_(clientId)];
+  if (!record) throw new Error("Client not found. Choose a client from the sidebar list.");
+  if (!record.isActive) throw new Error("This client is marked Inactive. Reactivate the client first or choose another client.");
+  return record;
 }
 
-function strictNumber_(input, label, defaultValue, allowZero) {
-  const value = normalizeNumber_(input, label, defaultValue, allowZero);
-  if (value === null) throw new Error(label + " is invalid.");
-  return value;
+function itemRecordOrThrow_(itemId) {
+  const trimmed = cleanString_(itemId);
+  if (!trimmed) return null;
+  const record = arrayToMap_(itemRecords_(), "id")[trimmed];
+  if (!record) throw new Error("Item not found. Choose an item from the list or leave the item blank for a custom line.");
+  if (!record.isActive) throw new Error("This item is marked Inactive. Reactivate it first or use a custom line.");
+  return record;
+}
+
+function invoiceRecordOrThrow_(invoiceId) {
+  const record = arrayToMap_(invoiceRecords_(clientRecords_()), "id")[cleanString_(invoiceId)];
+  if (!record) throw new Error("Invoice not found. Choose a valid invoice from the list.");
+  return record;
+}
+
+function assertDueDateOrder_(issueDate, dueDate) {
+  if (issueDate && dueDate && dueDate < issueDate) {
+    throw new Error("Due date cannot be earlier than the issue date.");
+  }
+}
+
+function assertInvoiceCanAcceptPayment_(invoice, amount) {
+  if (invoice.docType !== "Invoice") throw new Error("Payments can only be recorded against invoices, not estimates.");
+  if (invoice.status === "Void" || invoice.voidFlag) throw new Error("You cannot record a payment on a void invoice.");
+  if (invoice.lineCount <= 0) throw new Error("This invoice has no invoice lines yet. Add at least one line before recording payment.");
+  if (invoice.balance <= 0) throw new Error("This invoice already has no remaining balance.");
+  if (amount > invoice.balance + 0.000001) throw new Error("Payment amount is greater than the remaining balance. Reduce the amount or check the invoice.");
+}
+
+function assertInvoiceCanAcceptFollowUp_(invoice) {
+  if (invoice.docType !== "Invoice") throw new Error("Follow-ups are only available for invoices, not estimates.");
+  if (invoice.status === "Void" || invoice.voidFlag) throw new Error("You cannot create a follow-up for a void invoice.");
+  if (invoice.lineCount <= 0) throw new Error("This invoice has no invoice lines yet. Add at least one line before logging follow-up activity.");
+  if (invoice.balance <= 0) throw new Error("This invoice is already fully paid. A follow-up is not needed.");
+}
+
+function sortOrderExists_(sheet, invoiceId, sortOrder, excludeRow) {
+  const last = sheet.getLastRow();
+  if (last < START_ROWS.invoiceLines) return false;
+  const values = sheet.getRange(START_ROWS.invoiceLines, 1, last - START_ROWS.invoiceLines + 1, 2).getValues();
+  for (let i = 0; i < values.length; i++) {
+    const actualRow = START_ROWS.invoiceLines + i;
+    if (actualRow === excludeRow) continue;
+    if (cleanString_(values[i][0]) !== invoiceId) continue;
+    if (Number(values[i][1]) === Number(sortOrder)) return true;
+  }
+  return false;
 }
 
 function invoiceFormulaMap_(row) {
@@ -409,62 +436,60 @@ function hasAnyValue_(sheet, row, cols) {
 }
 
 function itemDefaults_(itemId) {
-  const sh = requireSheet_(SHEETS.items);
-  const last = sh.getLastRow();
-  if (last < 2) return null;
-  const values = sh.getRange(2, 1, last - 1, 7).getValues();
-  for (let i = 0; i < values.length; i++) {
-    if (String(values[i][0] || "").trim() === itemId) {
-      return {
-        itemName: values[i][1] || "",
-        description: values[i][2] || "",
-        rate: values[i][3] || 0,
-        unitType: values[i][4] || "",
-        taxRate: values[i][5] || 0,
-      };
-    }
-  }
-  return null;
+  const item = itemRecordOrThrow_(itemId);
+  if (!item) return null;
+  return {
+    itemName: item.itemName,
+    description: item.description,
+    rate: item.rate,
+    unitType: item.unitType,
+    taxRate: item.taxRate,
+  };
 }
 
 function nextSortOrder_(sheet, invoiceId, excludeRow) {
   const last = sheet.getLastRow();
-  if (last < 2) return 1;
-  const values = sheet.getRange(2, 1, last - 1, 2).getValues();
+  if (last < START_ROWS.invoiceLines) return 1;
+  const values = sheet.getRange(START_ROWS.invoiceLines, 1, last - START_ROWS.invoiceLines + 1, 2).getValues();
   let max = 0;
   values.forEach((row, idx) => {
-    const actualRow = idx + 2;
+    const actualRow = idx + START_ROWS.invoiceLines;
     if (actualRow === excludeRow) return;
-    if (String(row[0] || "").trim() !== invoiceId) return;
+    if (cleanString_(row[0]) !== invoiceId) return;
     max = Math.max(max, Number(row[1]) || 0);
   });
   return max + 1;
 }
 
 function prepareInvoiceRow_(sheet, row) {
-  copyRowFormat_(sheet, Math.max(4, row - 1), row, 15);
+  copyRowFormat_(sheet, Math.max(START_ROWS.invoices, row - 1), row, 21);
   applyFormulaMap_(sheet, row, invoiceFormulaMap_(row));
-  if (!String(sheet.getRange(row, 1).getValue() || "").trim() && hasAnyValue_(sheet, row, [2, 3, 4, 5, 6, 7, 8, 9, 10])) {
-    sheet.getRange(row, 1).setValue(nextId_(sheet, ID_PREFIX.invoices, 4));
+  if (!cleanString_(sheet.getRange(row, 1).getValue()) && hasAnyValue_(sheet, row, [2, 3, 4, 5, 6, 7, 8, 9, 10])) {
+    sheet.getRange(row, 1).setValue(nextId_(sheet, ID_PREFIX.invoices, START_ROWS.invoices));
   }
 }
 
 function prepareInvoiceLineRow_(sheet, row) {
-  copyRowFormat_(sheet, Math.max(2, row - 1), row, 22);
+  copyRowFormat_(sheet, Math.max(START_ROWS.invoiceLines, row - 1), row, 22);
   applyFormulaMap_(sheet, row, invoiceLineFormulaMap_(row));
-  const invoiceId = String(sheet.getRange(row, 1).getValue() || "").trim();
-  if (invoiceId && !String(sheet.getRange(row, 2).getValue() || "").trim()) {
+  const invoiceId = cleanString_(sheet.getRange(row, 1).getValue());
+  if (invoiceId && !cleanString_(sheet.getRange(row, 2).getValue())) {
     sheet.getRange(row, 2).setValue(nextSortOrder_(sheet, invoiceId, row));
   }
-  const itemId = String(sheet.getRange(row, 3).getValue() || "").trim();
+  const itemId = cleanString_(sheet.getRange(row, 3).getValue());
   if (!itemId) return;
-  const item = itemDefaults_(itemId);
+  let item;
+  try {
+    item = itemDefaults_(itemId);
+  } catch (_err) {
+    return;
+  }
   if (!item) return;
-  if (!String(sheet.getRange(row, 4).getValue() || "").trim()) sheet.getRange(row, 4).setValue(item.itemName || item.description || "");
-  if (!String(sheet.getRange(row, 5).getValue() || "").trim()) sheet.getRange(row, 5).setValue(1);
-  if (!String(sheet.getRange(row, 6).getValue() || "").trim()) sheet.getRange(row, 6).setValue(item.unitType);
-  if (!String(sheet.getRange(row, 7).getValue() || "").trim()) sheet.getRange(row, 7).setValue(item.rate);
-  if (!String(sheet.getRange(row, 9).getValue() || "").trim()) sheet.getRange(row, 9).setValue(item.taxRate);
+  if (!cleanString_(sheet.getRange(row, 4).getValue())) sheet.getRange(row, 4).setValue(item.description || item.itemName || "");
+  if (!cleanString_(sheet.getRange(row, 5).getValue())) sheet.getRange(row, 5).setValue(1);
+  if (!cleanString_(sheet.getRange(row, 6).getValue())) sheet.getRange(row, 6).setValue(item.unitType);
+  if (!cleanString_(sheet.getRange(row, 7).getValue())) sheet.getRange(row, 7).setValue(item.rate);
+  if (!cleanString_(sheet.getRange(row, 9).getValue())) sheet.getRange(row, 9).setValue(item.taxRate);
 }
 
 function prepareSimpleEntryRow_(sheet, row, startRow, lastCol) {
@@ -476,119 +501,155 @@ function onEdit(e) {
   if (!e || !e.range) return;
   const sheet = e.range.getSheet();
   const row = e.range.getRow();
-  if (sheet.getName() === SHEETS.invoices && row >= 4) prepareInvoiceRow_(sheet, row);
-  if (sheet.getName() === SHEETS.invoiceLines && row >= 2) prepareInvoiceLineRow_(sheet, row);
-  if (sheet.getName() === SHEETS.clients && row >= 2) prepareSimpleEntryRow_(sheet, row, 2, 13);
-  if (sheet.getName() === SHEETS.items && row >= 2) prepareSimpleEntryRow_(sheet, row, 2, 7);
-  if (sheet.getName() === SHEETS.payments && row >= 2) prepareSimpleEntryRow_(sheet, row, 2, 7);
-  if (sheet.getName() === SHEETS.followUps && row >= 2) prepareSimpleEntryRow_(sheet, row, 2, 9);
+  if (sheet.getName() === SHEETS.invoices && row >= START_ROWS.invoices) prepareInvoiceRow_(sheet, row);
+  if (sheet.getName() === SHEETS.invoiceLines && row >= START_ROWS.invoiceLines) prepareInvoiceLineRow_(sheet, row);
+  if (sheet.getName() === SHEETS.clients && row >= START_ROWS.clients) prepareSimpleEntryRow_(sheet, row, START_ROWS.clients, 13);
+  if (sheet.getName() === SHEETS.items && row >= START_ROWS.items) prepareSimpleEntryRow_(sheet, row, START_ROWS.items, 7);
+  if (sheet.getName() === SHEETS.payments && row >= START_ROWS.payments) prepareSimpleEntryRow_(sheet, row, START_ROWS.payments, 13);
+  if (sheet.getName() === SHEETS.followUps && row >= START_ROWS.followUps) prepareSimpleEntryRow_(sheet, row, START_ROWS.followUps, 15);
 }
 
 function createClient_(data) {
   const sh = requireSheet_(SHEETS.clients);
-  const clientId = String(data.clientId || "").trim() || nextId_(sh, ID_PREFIX.clients, 2);
-  if (existingValues_(sh, 1, 2).has(clientId)) throw new Error("ID already exists: " + clientId);
-  if (!String(data.clientName || "").trim()) throw new Error("Client name is required.");
-  const r = nextEmptyRow_(sh, 1, 2);
-  prepareSimpleEntryRow_(sh, r, 2, 13);
+  const clientId = nextId_(sh, ID_PREFIX.clients, START_ROWS.clients);
+  if (!cleanString_(data.clientName)) throw new Error("Client name is required.");
+  const r = nextEmptyRow_(sh, 1, START_ROWS.clients);
+  prepareSimpleEntryRow_(sh, r, START_ROWS.clients, 13);
   sh.getRange(r, 1, 1, 13).setValues([[
-    clientId, String(data.clientName || "").trim(), String(data.contact || "").trim(), String(data.email || "").trim(),
-    String(data.phone || "").trim(), "", "", "", "", "", "", String(data.notes || "").trim(),
-    String(data.status || "Active").trim() || "Active"
+    clientId,
+    cleanString_(data.clientName),
+    cleanString_(data.contact),
+    cleanString_(data.email),
+    cleanString_(data.phone),
+    cleanString_(data.line1),
+    cleanString_(data.line2),
+    cleanString_(data.city),
+    cleanString_(data.state),
+    cleanString_(data.postalCode),
+    cleanString_(data.country) || "USA",
+    cleanString_(data.notes),
+    choiceOrThrow_(data.status, ACTIVE_STATUS, "Client status", "Active")
   ]]);
   return "Client saved: " + clientId;
 }
 
 function createItem_(data) {
   const sh = requireSheet_(SHEETS.items);
-  const itemId = String(data.itemId || "").trim() || nextId_(sh, ID_PREFIX.items, 2);
-  if (existingValues_(sh, 1, 2).has(itemId)) throw new Error("ID already exists: " + itemId);
-  if (!String(data.itemName || "").trim()) throw new Error("Item name is required.");
-  const r = nextEmptyRow_(sh, 1, 2);
-  prepareSimpleEntryRow_(sh, r, 2, 7);
+  const itemId = nextId_(sh, ID_PREFIX.items, START_ROWS.items);
+  if (!cleanString_(data.itemName)) throw new Error("Item name is required.");
+  const r = nextEmptyRow_(sh, 1, START_ROWS.items);
+  prepareSimpleEntryRow_(sh, r, START_ROWS.items, 7);
   sh.getRange(r, 1, 1, 7).setValues([[
-    itemId, String(data.itemName || "").trim(), String(data.descr || "").trim(),
-    strictNumber_(data.rate, "Default rate", 0, true), String(data.unitType || "Hour").trim() || "Hour",
-    strictNumber_(data.tax, "Default tax rate %", 0, true), String(data.status || "Active").trim() || "Active"
+    itemId,
+    cleanString_(data.itemName),
+    cleanString_(data.descr),
+    normalizeNumber_(data.rate, "Default rate", 0, true),
+    choiceOrThrow_(data.unitType, UNIT_TYPES, "Unit type", "Hour"),
+    normalizeNumber_(data.tax, "Default tax rate %", 0, true),
+    choiceOrThrow_(data.status, ACTIVE_STATUS, "Item status", "Active")
   ]]);
   return "Item saved: " + itemId;
 }
 
 function createInvoice_(data) {
   const sh = requireSheet_(SHEETS.invoices);
-  const clientsSh = requireSheet_(SHEETS.clients);
-  const invoiceId = String(data.invoiceId || "").trim() || nextId_(sh, ID_PREFIX.invoices, 4);
-  if (existingValues_(sh, 1, 4).has(invoiceId)) throw new Error("ID already exists: " + invoiceId);
-  strictExisting_(clientsSh, data.clientId, "ClientID", 1, 2);
-  const r = nextEmptyRow_(sh, 1, 4);
+  const client = clientRecordOrThrow_(data.clientId);
+  const invoiceId = nextId_(sh, ID_PREFIX.invoices, START_ROWS.invoices);
+  const issueDate = normalizeDate_(data.issueDate, "Issue date", true);
+  const dueDate = normalizeDate_(data.dueDate, "Due date", false);
+  assertDueDateOrder_(issueDate, dueDate);
+  const r = nextEmptyRow_(sh, 1, START_ROWS.invoices);
   sh.getRange(r, 1, 1, 14).setValues([[
-    invoiceId, String(data.docType || "Invoice").trim() || "Invoice", String(data.clientId || "").trim(),
-    strictDate_(data.issueDate, "Issue date", true), "", strictDate_(data.dueDate, "Due date", false),
-    String(data.terms || "Net 30").trim() || "Net 30", String(data.clientNote || "").trim(),
-    String(data.internalNote || "").trim(), "", "", "", "", ""
+    invoiceId,
+    choiceOrThrow_(data.docType, DOC_TYPES, "Document type", "Invoice"),
+    client.id,
+    issueDate,
+    "",
+    dueDate,
+    cleanString_(data.terms) || "Net 30",
+    cleanString_(data.clientNote),
+    cleanString_(data.internalNote),
+    "",
+    "",
+    "",
+    "",
+    ""
   ]]);
   prepareInvoiceRow_(sh, r);
-  return "Invoice saved: " + invoiceId;
+  SpreadsheetApp.flush();
+  return "Invoice saved: " + invoiceId + ". Next step: add at least one invoice line before sending or recording payment.";
 }
 
 function createInvoiceLine_(data) {
   const sh = requireSheet_(SHEETS.invoiceLines);
-  const invoicesSh = requireSheet_(SHEETS.invoices);
-  const itemsSh = requireSheet_(SHEETS.items);
-  const invoiceId = String(data.invoiceId || "").trim();
-  strictExisting_(invoicesSh, invoiceId, "InvoiceID", 1, 4);
-  const itemId = String(data.itemId || "").trim();
-  if (itemId) strictExisting_(itemsSh, itemId, "ItemID", 1, 2);
-  const item = itemId ? itemDefaults_(itemId) : null;
-  const suggestedSortOrder = nextSortOrder_(sh, invoiceId, -1);
-  const descr = String(data.descr || (item ? (item.itemName || item.description || "") : "")).trim();
+  const invoice = invoiceRecordOrThrow_(data.invoiceId);
+  const item = itemRecordOrThrow_(data.itemId);
+  const suggestedSortOrder = nextSortOrder_(sh, invoice.id, -1);
+  const sortOrder = normalizeNumber_(data.sortOrder, "Sort order", suggestedSortOrder, false);
+  if (sortOrderExists_(sh, invoice.id, sortOrder, -1)) {
+    throw new Error("Sort order " + sortOrder + " is already used on " + invoice.id + ". Choose a different line order.");
+  }
+  const descr = cleanString_(data.descr || (item ? (item.description || item.itemName || "") : ""));
   if (!descr) throw new Error("Description is required.");
-  const r = nextEmptyRow_(sh, 1, 2);
+  const r = nextEmptyRow_(sh, 1, START_ROWS.invoiceLines);
   sh.getRange(r, 1, 1, 9).setValues([[
-    invoiceId,
-    strictNumber_(data.sortOrder, "SortOrder", suggestedSortOrder, false),
-    itemId,
+    invoice.id,
+    sortOrder,
+    item ? item.id : "",
     descr,
-    strictNumber_(data.qty, "Quantity", 1, false),
-    String(data.unitType || (item ? item.unitType : "Hour")).trim() || "Hour",
-    strictNumber_(data.rate, "UnitRate", item ? item.rate : 0, true),
-    strictNumber_(data.discount, "Discount %", 0, true),
-    strictNumber_(data.tax, "Tax %", item ? item.taxRate : 0, true)
+    normalizeNumber_(data.qty, "Quantity", 1, false),
+    choiceOrThrow_(data.unitType || (item ? item.unitType : "Hour"), UNIT_TYPES, "Unit type", "Hour"),
+    normalizeNumber_(data.rate, "Unit rate", item ? item.rate : 0, true),
+    normalizeNumber_(data.discount, "Discount %", 0, true),
+    normalizeNumber_(data.tax, "Tax %", item ? item.taxRate : 0, true)
   ]]);
   prepareInvoiceLineRow_(sh, r);
-  return "Invoice line saved for " + invoiceId;
+  SpreadsheetApp.flush();
+  return "Invoice line saved for " + invoice.id + " at sort order " + sortOrder + ".";
 }
 
 function createPayment_(data) {
   const sh = requireSheet_(SHEETS.payments);
-  const invoicesSh = requireSheet_(SHEETS.invoices);
-  const paymentId = String(data.paymentId || "").trim() || nextId_(sh, ID_PREFIX.payments, 2);
-  if (existingValues_(sh, 1, 2).has(paymentId)) throw new Error("ID already exists: " + paymentId);
-  strictExisting_(invoicesSh, data.invoiceId, "InvoiceID", 1, 4);
-  const r = nextEmptyRow_(sh, 1, 2);
-  prepareSimpleEntryRow_(sh, r, 2, 7);
+  SpreadsheetApp.flush();
+  const paymentId = nextId_(sh, ID_PREFIX.payments, START_ROWS.payments);
+  const invoice = invoiceRecordOrThrow_(data.invoiceId);
+  const amount = normalizeNumber_(data.amount, "Amount", 0, false);
+  assertInvoiceCanAcceptPayment_(invoice, amount);
+  const r = nextEmptyRow_(sh, 1, START_ROWS.payments);
+  prepareSimpleEntryRow_(sh, r, START_ROWS.payments, 13);
   sh.getRange(r, 1, 1, 7).setValues([[
-    paymentId, String(data.invoiceId || "").trim(), strictDate_(data.paymentDate, "Payment date", true),
-    strictNumber_(data.amount, "Amount", 0, false), String(data.method || "Bank Transfer").trim() || "Bank Transfer",
-    String(data.reference || "").trim(), String(data.notes || "").trim()
+    paymentId,
+    invoice.id,
+    normalizeDate_(data.paymentDate, "Payment date", true),
+    amount,
+    choiceOrThrow_(data.method, PAYMENT_METHODS, "Payment method", "Bank Transfer"),
+    cleanString_(data.reference),
+    cleanString_(data.notes)
   ]]);
+  SpreadsheetApp.flush();
   return "Payment saved: " + paymentId;
 }
 
 function createFollowUp_(data) {
   const sh = requireSheet_(SHEETS.followUps);
-  const invoicesSh = requireSheet_(SHEETS.invoices);
-  const id = String(data.id || "").trim() || nextId_(sh, ID_PREFIX.followUps, 2);
-  if (existingValues_(sh, 1, 2).has(id)) throw new Error("ID already exists: " + id);
-  strictExisting_(invoicesSh, data.invoiceId, "InvoiceID", 1, 4);
-  const r = nextEmptyRow_(sh, 1, 2);
-  prepareSimpleEntryRow_(sh, r, 2, 9);
+  SpreadsheetApp.flush();
+  const id = nextId_(sh, ID_PREFIX.followUps, START_ROWS.followUps);
+  const invoice = invoiceRecordOrThrow_(data.invoiceId);
+  assertInvoiceCanAcceptFollowUp_(invoice);
+  const r = nextEmptyRow_(sh, 1, START_ROWS.followUps);
+  prepareSimpleEntryRow_(sh, r, START_ROWS.followUps, 15);
   sh.getRange(r, 1, 1, 9).setValues([[
-    id, String(data.invoiceId || "").trim(), strictDate_(data.followUpDate, "Follow-up date", true),
-    String(data.channel || "Email").trim() || "Email", String(data.contacted || "").trim(), String(data.notes || "").trim(),
-    String(data.outcome || "No Response").trim() || "No Response", strictDate_(data.nextDate, "Next follow-up date", false),
-    String(data.resolved || "").trim() === "Yes" ? "Yes" : ""
+    id,
+    invoice.id,
+    normalizeDate_(data.followUpDate, "Follow-up date", true),
+    choiceOrThrow_(data.channel, FOLLOW_UP_CHANNELS, "Follow-up channel", "Email"),
+    cleanString_(data.contacted),
+    cleanString_(data.notes),
+    choiceOrThrow_(data.outcome, FOLLOW_UP_OUTCOMES, "Follow-up outcome", "No Response"),
+    normalizeDate_(data.nextDate, "Next follow-up date", false),
+    cleanString_(data.resolved) === "Yes" ? "Yes" : ""
   ]]);
+  SpreadsheetApp.flush();
   return "Follow-up saved: " + id;
 }
 
@@ -599,140 +660,52 @@ function submitInvoiceLineForm(data) { return createInvoiceLine_(data || {}); }
 function submitPaymentForm(data) { return createPayment_(data || {}); }
 function submitFollowUpForm(data) { return createFollowUp_(data || {}); }
 
-function addClientPopup() {
-  const ui = SpreadsheetApp.getUi();
-  const sh = requireSheet_(SHEETS.clients);
-  const clientId = promptId_(ui, "Add Client", "ClientID (e.g. CLT-006).", sh, ID_PREFIX.clients, 2);
-  if (!clientId) return;
-  const clientName = prompt_(ui, "Add Client", "Client name:");
-  if (!clientName) return;
-  const contact = prompt_(ui, "Add Client", "Contact name (optional):", "");
-  const email = prompt_(ui, "Add Client", "Email (optional):", "");
-  const status = prompt_(ui, "Add Client", "Status (Active/Inactive):", "Active");
-
-  const r = nextEmptyRow_(sh, 1, 2);
-  sh.getRange(r, 1, 1, 13).setValues([[
-    clientId, clientName, contact, email, "", "", "", "", "", "", "", "", status || "Active"
-  ]]);
+function applyFreelanceFlowSafeguards_(showToast) {
+  const spreadsheet = SpreadsheetApp.getActive();
+  clearManagedProtections_(spreadsheet);
+  protectWholeSheet_(requireSheet_("Dashboard"), "Dashboard");
+  protectWholeSheet_(requireSheet_("ReadMe"), "ReadMe");
+  protectWholeSheet_(requireSheet_("Invoice_Print"), "Invoice Print", ["B2"]);
+  protectWholeSheet_(requireSheet_("Estimate_Print"), "Estimate Print", ["B2"]);
+  protectWholeSheet_(requireSheet_("Reminder_Print"), "Reminder Print", ["B2"]);
+  protectRanges_(requireSheet_("Settings"), ["A1:B1", "A2:A200"], "Settings");
+  protectRanges_(requireSheet_(SHEETS.clients), ["A1:M1"], "Clients");
+  protectRanges_(requireSheet_(SHEETS.items), ["A1:G1"], "Items");
+  protectRanges_(requireSheet_(SHEETS.invoices), ["A1:U3", "K4:U1000"], "Invoices");
+  protectRanges_(requireSheet_(SHEETS.invoiceLines), ["A1:V1", "J2:V2000"], "Invoice Lines");
+  protectRanges_(requireSheet_(SHEETS.payments), ["A1:M1", "H2:M1000"], "Payments");
+  protectRanges_(requireSheet_(SHEETS.followUps), ["A1:O1", "J2:O1000"], "FollowUps");
+  if (showToast) {
+    spreadsheet.toast("Sheet safeguards reapplied. Data-entry areas stay editable; formulas, dashboard, and print sheets are protected.", "FreelanceFlow", 6);
+  }
 }
 
-function addItemPopup() {
-  const ui = SpreadsheetApp.getUi();
-  const sh = requireSheet_(SHEETS.items);
-  const itemId = promptId_(ui, "Add Item", "ItemID (e.g. ITM-011).", sh, ID_PREFIX.items, 2);
-  if (!itemId) return;
-  const itemName = prompt_(ui, "Add Item", "Item name:");
-  if (!itemName) return;
-  const descr = prompt_(ui, "Add Item", "Description (optional):", "");
-  const rate = normalizeNumber_(prompt_(ui, "Add Item", "Default rate:", "0"), "Default rate", 0, true);
-  if (rate === null) return;
-  const unit = prompt_(ui, "Add Item", "UnitType:", "Hour") || "Hour";
-  const tax = normalizeNumber_(prompt_(ui, "Add Item", "Default tax rate %:", "0"), "Default tax rate %", 0, true);
-  if (tax === null) return;
-  const status = prompt_(ui, "Add Item", "Status (Active/Inactive):", "Active") || "Active";
-
-  const r = nextEmptyRow_(sh, 1, 2);
-  sh.getRange(r, 1, 1, 7).setValues([[itemId, itemName, descr, rate, unit, tax, status]]);
+function clearManagedProtections_(spreadsheet) {
+  spreadsheet.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(protection => {
+    if (String(protection.getDescription() || "").indexOf(PROTECTION_TAG) !== 0) return;
+    try {
+      protection.remove();
+    } catch (_err) {}
+  });
+  spreadsheet.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(protection => {
+    if (String(protection.getDescription() || "").indexOf(PROTECTION_TAG) !== 0) return;
+    try {
+      protection.remove();
+    } catch (_err) {}
+  });
 }
 
-function addInvoicePopup() {
-  const ui = SpreadsheetApp.getUi();
-  const sh = requireSheet_(SHEETS.invoices);
-  const clientsSh = requireSheet_(SHEETS.clients);
-  const invoiceId = promptId_(ui, "Add Invoice", "InvoiceID (e.g. INV-008).", sh, ID_PREFIX.invoices, 4);
-  if (!invoiceId) return;
-  const docType = prompt_(ui, "Add Invoice", "DocType (Invoice/Estimate):", "Invoice") || "Invoice";
-  const clientId = prompt_(ui, "Add Invoice", "ClientID (e.g. CLT-001):");
-  if (!clientId) return;
-  if (!requireExisting_(clientsSh, clientId, "ClientID", 1, 2)) return;
-  const issueDate = normalizeDate_(prompt_(ui, "Add Invoice", "Issue date (YYYY-MM-DD):"), "Issue date", true);
-  if (!issueDate) return;
-  const dueDate = normalizeDate_(prompt_(ui, "Add Invoice", "Due date (YYYY-MM-DD, optional):", ""), "Due date", false);
-  if (dueDate === null) return;
-  const terms = prompt_(ui, "Add Invoice", "Payment terms:", "Net 30") || "Net 30";
-
-  const r = nextEmptyRow_(sh, 1, 4);
-  sh.getRange(r, 1, 1, 14).setValues([[
-    invoiceId, docType, clientId, issueDate, "", dueDate, terms, "", "", "", "", "", "", ""
-  ]]);
-  prepareInvoiceRow_(sh, r);
+function protectWholeSheet_(sheet, label, unprotectedA1s) {
+  const protection = sheet.protect();
+  protection.setDescription(PROTECTION_TAG + label + " sheet");
+  if (unprotectedA1s && unprotectedA1s.length) {
+    protection.setUnprotectedRanges(unprotectedA1s.map(a1 => sheet.getRange(a1)));
+  }
 }
 
-function addInvoiceLinePopup() {
-  const ui = SpreadsheetApp.getUi();
-  const sh = requireSheet_(SHEETS.invoiceLines);
-  const invoicesSh = requireSheet_(SHEETS.invoices);
-  const itemsSh = requireSheet_(SHEETS.items);
-  const invoiceId = prompt_(ui, "Add Invoice Line", "InvoiceID:");
-  if (!invoiceId) return;
-  if (!requireExisting_(invoicesSh, invoiceId, "InvoiceID", 1, 4)) return;
-  const suggestedSortOrder = nextSortOrder_(sh, invoiceId, -1);
-  const sortOrder = normalizeNumber_(prompt_(ui, "Add Invoice Line", "SortOrder (1,2,3...):", String(suggestedSortOrder)), "SortOrder", suggestedSortOrder, false);
-  if (sortOrder === null) return;
-  const qty = normalizeNumber_(prompt_(ui, "Add Invoice Line", "Quantity:", "1"), "Quantity", 1, false);
-  if (qty === null) return;
-  const discount = normalizeNumber_(prompt_(ui, "Add Invoice Line", "Discount %:", "0"), "Discount %", 0, true);
-  if (discount === null) return;
-  const itemId = prompt_(ui, "Add Invoice Line", "ItemID (optional):", "");
-  if (itemId && !requireExisting_(itemsSh, itemId, "ItemID", 1, 2)) return;
-  const item = itemId ? itemDefaults_(itemId) : null;
-  const descrDefault = item ? (item.itemName || item.description || "") : "";
-  const descr = prompt_(ui, "Add Invoice Line", "Description:", descrDefault);
-  if (!descr) return;
-  const unitType = item ? item.unitType : (prompt_(ui, "Add Invoice Line", "UnitType:", "Hour") || "Hour");
-  const rate = item ? item.rate : normalizeNumber_(prompt_(ui, "Add Invoice Line", "UnitRate:", "0"), "UnitRate", 0, true);
-  if (rate === null) return;
-  const tax = item ? item.taxRate : normalizeNumber_(prompt_(ui, "Add Invoice Line", "Tax %:", "0"), "Tax %", 0, true);
-  if (tax === null) return;
-
-  const r = nextEmptyRow_(sh, 1, 2);
-  sh.getRange(r, 1, 1, 9).setValues([[
-    invoiceId, sortOrder, itemId, descr, qty, unitType, rate, discount, tax
-  ]]);
-  prepareInvoiceLineRow_(sh, r);
-}
-
-function addPaymentPopup() {
-  const ui = SpreadsheetApp.getUi();
-  const sh = requireSheet_(SHEETS.payments);
-  const invoicesSh = requireSheet_(SHEETS.invoices);
-  const paymentId = promptId_(ui, "Add Payment", "PaymentID (e.g. PAY-005).", sh, ID_PREFIX.payments, 2);
-  if (!paymentId) return;
-  const invoiceId = prompt_(ui, "Add Payment", "InvoiceID:");
-  if (!invoiceId) return;
-  if (!requireExisting_(invoicesSh, invoiceId, "InvoiceID", 1, 4)) return;
-  const pDate = normalizeDate_(prompt_(ui, "Add Payment", "Payment date (YYYY-MM-DD):"), "Payment date", true);
-  if (!pDate) return;
-  const amount = normalizeNumber_(prompt_(ui, "Add Payment", "Amount:", "0"), "Amount", 0, false);
-  if (amount === null) return;
-  const method = prompt_(ui, "Add Payment", "Method:", "Bank Transfer") || "Bank Transfer";
-  const ref = prompt_(ui, "Add Payment", "Reference (optional):", "");
-
-  const r = nextEmptyRow_(sh, 1, 2);
-  sh.getRange(r, 1, 1, 7).setValues([[paymentId, invoiceId, pDate, amount, method, ref, ""]]);
-}
-
-function addFollowUpPopup() {
-  const ui = SpreadsheetApp.getUi();
-  const sh = requireSheet_(SHEETS.followUps);
-  const invoicesSh = requireSheet_(SHEETS.invoices);
-  const id = promptId_(ui, "Add Follow-up", "FollowUpID (e.g. FU-009).", sh, ID_PREFIX.followUps, 2);
-  if (!id) return;
-  const invoiceId = prompt_(ui, "Add Follow-up", "InvoiceID:");
-  if (!invoiceId) return;
-  if (!requireExisting_(invoicesSh, invoiceId, "InvoiceID", 1, 4)) return;
-  const fDate = normalizeDate_(prompt_(ui, "Add Follow-up", "Follow-up date (YYYY-MM-DD):"), "Follow-up date", true);
-  if (!fDate) return;
-  const channel = prompt_(ui, "Add Follow-up", "Channel:", "Email") || "Email";
-  const contacted = prompt_(ui, "Add Follow-up", "Contacted person (optional):", "");
-  const notes = prompt_(ui, "Add Follow-up", "Notes (optional):", "");
-  const outcome = prompt_(ui, "Add Follow-up", "Outcome:", "No Response") || "No Response";
-  const nextDate = normalizeDate_(prompt_(ui, "Add Follow-up", "Next follow-up date (optional):", ""), "Next follow-up date", false);
-  if (nextDate === null) return;
-  const resolved = prompt_(ui, "Add Follow-up", "Resolved? (Yes/blank):", "");
-
-  const r = nextEmptyRow_(sh, 1, 2);
-  sh.getRange(r, 1, 1, 9).setValues([[
-    id, invoiceId, fDate, channel, contacted, notes, outcome, nextDate, resolved === "Yes" ? "Yes" : ""
-  ]]);
+function protectRanges_(sheet, a1Ranges, label) {
+  a1Ranges.forEach(a1 => {
+    const protection = sheet.getRange(a1).protect();
+    protection.setDescription(PROTECTION_TAG + label + " " + a1);
+  });
 }

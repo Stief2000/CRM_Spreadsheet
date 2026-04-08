@@ -1,0 +1,684 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Length 2561 >>
+stream
+BT
+/F2 22 Tf
+1 0 0 1 56 778 Tm
+(START HERE) Tj
+ET
+BT
+/F2 15 Tf
+1 0 0 1 56 749 Tm
+(FreelanceFlow for Google Sheets) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 730 Tm
+(FreelanceFlow is a Google Sheets CRM and invoicing template for) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 715 Tm
+(freelancers and small businesses.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 694 Tm
+(This guide shows you the fastest way to get everything working.) Tj
+ET
+0.82 0.86 0.9 RG 1 w 56 667 m 539 667 l S
+BT
+/F2 15 Tf
+1 0 0 1 56 651 Tm
+(Files You Need) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 632 Tm
+(- `FreelanceFlow_v1_google_sheets.xlsx`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 615 Tm
+(- `Code.gs`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 598 Tm
+(- `Sidebar.html`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 581 Tm
+(Important:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 560 Tm
+(- In Apps Script, `Sidebar.html` must be created as a file named) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 545 Tm
+(  `Sidebar`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 528 Tm
+(- not `Sidebar.html`) Tj
+ET
+0.82 0.86 0.9 RG 1 w 56 505 m 539 505 l S
+BT
+/F2 15 Tf
+1 0 0 1 56 489 Tm
+(Setup) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 466 Tm
+(1. Upload the spreadsheet) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 449 Tm
+(1. Upload `FreelanceFlow_v1_google_sheets.xlsx` to Google Drive.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 432 Tm
+(2. Open it with Google Sheets.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 415 Tm
+(3. Make sure these tabs exist:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 398 Tm
+(- `Clients`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 381 Tm
+(- `Items`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 364 Tm
+(- `Invoices`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 347 Tm
+(- `Invoice_Lines`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 330 Tm
+(- `Payments`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 313 Tm
+(- `FollowUps`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 296 Tm
+(- `Dashboard`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 279 Tm
+(- `Invoice_Print`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 262 Tm
+(- `Estimate_Print`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 245 Tm
+(- `Reminder_Print`) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 224 Tm
+(2. Add the Apps Script files) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 207 Tm
+(1. In the sheet, go to `Extensions > Apps Script`.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 190 Tm
+(2. Replace the default `Code.gs` with the provided `Code.gs`.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 173 Tm
+(3. Create a new HTML file.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 156 Tm
+(4. Name it exactly `Sidebar`.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 139 Tm
+(5. Paste in the contents of `Sidebar.html`.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 122 Tm
+(6. Save the project.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 101 Tm
+(3. Run the startup function) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 84 Tm
+(1. In Apps Script, choose `onOpen`.) Tj
+ET
+endstream
+endobj
+4 0 obj
+<< /Length 2433 >>
+stream
+BT
+/F1 11 Tf
+1 0 0 1 66 778 Tm
+(2. Click `Run`.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 761 Tm
+(3. Approve the Google permissions.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 744 Tm
+(4. Go back to the spreadsheet and refresh the page.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 727 Tm
+(If setup worked, you should now see:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 706 Tm
+(- a `FreelanceFlow` menu) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 689 Tm
+(- a right-hand sidebar) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 672 Tm
+(If the sidebar does not open automatically, click:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 651 Tm
+(- `FreelanceFlow > Open Action Sidebar`) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 630 Tm
+(4. Apply protections) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 613 Tm
+(After setup, run:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 592 Tm
+(- `FreelanceFlow > Reapply Sheet Safeguards`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 575 Tm
+(This protects print sheets, dashboard areas, and formula zones.) Tj
+ET
+0.82 0.86 0.9 RG 1 w 56 548 m 539 548 l S
+BT
+/F2 15 Tf
+1 0 0 1 56 532 Tm
+(How To Use It) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 513 Tm
+(Use the sidebar as your main workflow.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 492 Tm
+(The sidebar automatically changes form based on the active sheet.) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 471 Tm
+(Recommended order:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 450 Tm
+(1. Create a client) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 433 Tm
+(2. Create an item) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 416 Tm
+(3. Create an invoice or estimate) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 399 Tm
+(4. Add invoice lines) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 382 Tm
+(5. Record payments) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 365 Tm
+(6. Log follow-ups if needed) Tj
+ET
+0.82 0.86 0.9 RG 1 w 56 342 m 539 342 l S
+BT
+/F2 15 Tf
+1 0 0 1 56 326 Tm
+(What Each Sidebar Section Does) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 303 Tm
+(Client) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 286 Tm
+(Create client records with contact and billing details.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 261 Tm
+(Item) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 244 Tm
+(Create reusable services or products with default pricing.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 219 Tm
+(Invoice) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 202 Tm
+(Create a new invoice or estimate.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 177 Tm
+(Invoice Line) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 160 Tm
+(Add line items to an invoice or estimate.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 135 Tm
+(Payment) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 118 Tm
+(Record incoming payments against open invoices.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 93 Tm
+(Follow-up) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Length 2535 >>
+stream
+BT
+/F1 11 Tf
+1 0 0 1 56 778 Tm
+(Track reminder and collections activity for unpaid invoices.) Tj
+ET
+0.82 0.86 0.9 RG 1 w 56 751 m 539 751 l S
+BT
+/F2 15 Tf
+1 0 0 1 56 735 Tm
+(Important Rules) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 716 Tm
+(- Use the sidebar for new records) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 699 Tm
+(- Do not use print sheets for data entry) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 682 Tm
+(- Do not edit dashboard formulas) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 665 Tm
+(- IDs are created automatically) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 648 Tm
+(Editable source sheets:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 627 Tm
+(- `Clients`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 610 Tm
+(- `Items`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 593 Tm
+(- `Invoices`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 576 Tm
+(- `Invoice_Lines`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 559 Tm
+(- `Payments`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 542 Tm
+(- `FollowUps`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 525 Tm
+(Output sheets:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 504 Tm
+(- `Dashboard`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 487 Tm
+(- `Invoice_Print`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 470 Tm
+(- `Estimate_Print`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 453 Tm
+(- `Reminder_Print`) Tj
+ET
+0.82 0.86 0.9 RG 1 w 56 430 m 539 430 l S
+BT
+/F2 15 Tf
+1 0 0 1 56 414 Tm
+(Built-In Validation) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 395 Tm
+(FreelanceFlow blocks common mistakes such as:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 374 Tm
+(- due date earlier than issue date) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 357 Tm
+(- duplicate sort order inside the same invoice) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 340 Tm
+(- payments on estimates) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 323 Tm
+(- payments on void invoices) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 306 Tm
+(- payments above remaining balance) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 289 Tm
+(- follow-ups on fully paid invoices) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 272 Tm
+(- inactive clients or items in new records) Tj
+ET
+0.82 0.86 0.9 RG 1 w 56 249 m 539 249 l S
+BT
+/F2 15 Tf
+1 0 0 1 56 233 Tm
+(Common Problems) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 210 Tm
+(The sidebar does not appear) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 193 Tm
+(- refresh the spreadsheet) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 176 Tm
+(- run `onOpen` again) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 159 Tm
+(- open `FreelanceFlow > Open Action Sidebar`) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 138 Tm
+(Error: `No HTML file named Sidebar was found`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 121 Tm
+(- open Apps Script) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 104 Tm
+(- create an HTML file named exactly `Sidebar`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 87 Tm
+(- paste in the provided `Sidebar.html`) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Length 1047 >>
+stream
+BT
+/F1 11 Tf
+1 0 0 1 66 778 Tm
+(- save and run `onOpen` again) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 56 757 Tm
+(The `FreelanceFlow` menu is missing) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 740 Tm
+(- check that `Code.gs` was pasted correctly) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 723 Tm
+(- run `onOpen`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 706 Tm
+(- reload the spreadsheet) Tj
+ET
+0.82 0.86 0.9 RG 1 w 56 683 m 539 683 l S
+BT
+/F2 15 Tf
+1 0 0 1 56 667 Tm
+(Quick Success Check) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 648 Tm
+(To confirm the template is working:) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 627 Tm
+(1. Create one test client) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 610 Tm
+(2. Create one test item) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 593 Tm
+(3. Create one test invoice) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 576 Tm
+(4. Add one invoice line) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 559 Tm
+(5. Open `Invoice_Print`) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 542 Tm
+(6. Record one payment) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 66 525 Tm
+(7. Check the dashboard) Tj
+ET
+BT
+/F1 11 Tf
+1 0 0 1 56 508 Tm
+(If those steps work, the setup is complete.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 11 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 3 0 R >>
+endobj
+8 0 obj
+<< /Type /Page /Parent 11 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 4 0 R >>
+endobj
+9 0 obj
+<< /Type /Page /Parent 11 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 5 0 R >>
+endobj
+10 0 obj
+<< /Type /Page /Parent 11 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 6 0 R >>
+endobj
+11 0 obj
+<< /Type /Pages /Kids [7 0 R 8 0 R 9 0 R 10 0 R] /Count 4 >>
+endobj
+12 0 obj
+<< /Type /Catalog /Pages 11 0 R >>
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000015 00000 n 
+0000000085 00000 n 
+0000000160 00000 n 
+0000002772 00000 n 
+0000005256 00000 n 
+0000007842 00000 n 
+0000008940 00000 n 
+0000009077 00000 n 
+0000009214 00000 n 
+0000009351 00000 n 
+0000009489 00000 n 
+0000009566 00000 n 
+trailer
+<< /Size 13 /Root 12 0 R >>
+startxref
+9617
+%%EOF

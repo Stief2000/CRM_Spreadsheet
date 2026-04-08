@@ -864,7 +864,7 @@ ws_dashboard["A1"].font = Font(name=FONT_DISPLAY, bold=True, size=24, color="FFF
 ws_dashboard.merge_cells("A1:I1")
 ws_dashboard.row_dimensions[1].height = 34
 
-ws_dashboard["A2"].value = "Operational snapshot for invoices, payments, and follow-up workload."
+ws_dashboard["A2"].value = "Business-ready overview of open balances, collections, and follow-up workload."
 ws_dashboard["A2"].font = Font(name=FONT_DEFAULT, italic=True, size=11, color="EAF2F7")
 ws_dashboard.merge_cells("A2:I2")
 ws_dashboard.row_dimensions[2].height = 20
@@ -1151,7 +1151,7 @@ ws_invprint["B2"].fill = hfill("FFF0C7")
 ws_invprint["B2"].border = medium_border("6E8FAA")
 ws_invprint["B2"].protection = Protection(locked=False)
 
-ws_invprint["C2"].value = "Use the dropdown and select an InvoiceID (example: INV-001)"
+ws_invprint["C2"].value = "Use the dropdown to preview or export an invoice. Create and edit records from the sidebar, not on this print tab."
 ws_invprint["C2"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="888888")
 ws_invprint.merge_cells("C2:H2")
 
@@ -1183,7 +1183,7 @@ ws_invprint["F5"].value = '=IF($B$2="","INVOICE",IFERROR(INDEX(Invoices[DocType]
 ws_invprint["F5"].font = Font(name=FONT_DISPLAY, bold=True, size=22, color="3F5668")
 ws_invprint["F5"].alignment = Alignment(horizontal="right")
 ws_invprint.merge_cells("F5:H5")
-ws_invprint["F6"].value = '=IF($B$2="","Select Invoice ID above",$B$2)'
+ws_invprint["F6"].value = '=IF($B$2="","Choose an Invoice ID above",$B$2)'
 ws_invprint["F6"].font = Font(name=FONT_DEFAULT, bold=True, size=13, color="355A74")
 ws_invprint["F6"].alignment = Alignment(horizontal="right")
 ws_invprint.merge_cells("F6:H6")
@@ -1216,7 +1216,7 @@ LINE_HDR_ROW = 23
 line_item_hdrs = ["Description", "Qty", "Unit", "Rate", "Discount %", "Tax %", "Line Total"]
 for i, h in enumerate(line_item_hdrs, start=1):
     style_header(ws_invprint.cell(row=LINE_HDR_ROW, column=i), h)
-ws_invprint["A22"].value = '=IF(B2="","Select an Invoice ID above.",IF(COUNTIF(Invoice_Lines[InvoiceID],$B$2)=0,"No line items found for selected Invoice ID.",""))'
+ws_invprint["A22"].value = '=IF(B2="","Choose an Invoice ID above to preview it.",IF(COUNTIF(Invoice_Lines[InvoiceID],$B$2)=0,"This invoice has no line items yet. Add them from the sidebar before printing.",""))'
 ws_invprint["A22"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="64748B")
 ws_invprint.merge_cells("A22:G22")
 
@@ -1314,7 +1314,7 @@ ws_estprint["B2"].font = Font(name=FONT_DEFAULT, bold=True, size=12, color="355A
 ws_estprint["B2"].fill = hfill("FFF0C7")
 ws_estprint["B2"].border = medium_border("6E8FAA")
 ws_estprint["B2"].protection = Protection(locked=False)
-ws_estprint["C2"].value = "Use the dropdown and select an Estimate InvoiceID"
+ws_estprint["C2"].value = "Use the dropdown to preview or export an estimate. Create and edit records from the sidebar, not on this print tab."
 ws_estprint["C2"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="888888")
 ws_estprint.merge_cells("C2:H2")
 
@@ -1339,7 +1339,7 @@ ws_estprint["F5"].value = "ESTIMATE"
 ws_estprint["F5"].font = Font(name=FONT_DISPLAY, bold=True, size=22, color="3F5668")
 ws_estprint["F5"].alignment = Alignment(horizontal="right")
 ws_estprint.merge_cells("F5:H5")
-ws_estprint["F6"].value = '=IF($B$2="","Select Estimate ID above",$B$2)'
+ws_estprint["F6"].value = '=IF($B$2="","Choose an Estimate ID above",$B$2)'
 ws_estprint["F6"].font = Font(name=FONT_DEFAULT, bold=True, size=13, color="355A74")
 ws_estprint["F6"].alignment = Alignment(horizontal="right")
 ws_estprint.merge_cells("F6:H6")
@@ -1375,7 +1375,7 @@ ws_estprint.merge_cells("A16:D16")
 EST_LINE_HDR_ROW = 23
 for i, h in enumerate(["Description", "Qty", "Unit", "Rate", "Discount %", "Tax %", "Estimated Total"], start=1):
     style_header(ws_estprint.cell(row=EST_LINE_HDR_ROW, column=i), h)
-ws_estprint["A22"].value = '=IF(B2="","Select an Estimate ID above.",IF(COUNTIF(Invoice_Lines[InvoiceID],$B$2)=0,"No line items found for selected Estimate ID.",""))'
+ws_estprint["A22"].value = '=IF(B2="","Choose an Estimate ID above to preview it.",IF(COUNTIF(Invoice_Lines[InvoiceID],$B$2)=0,"This estimate has no line items yet. Add them from the sidebar before printing.",""))'
 ws_estprint["A22"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="64748B")
 ws_estprint.merge_cells("A22:G22")
 
@@ -1454,7 +1454,7 @@ ws_remprint["B2"].font = Font(name=FONT_DEFAULT, bold=True, size=12, color="355A
 ws_remprint["B2"].fill = hfill("FFF0C7")
 ws_remprint["B2"].border = medium_border("6E8FAA")
 ws_remprint["B2"].protection = Protection(locked=False)
-ws_remprint["C2"].value = "Select an open or overdue InvoiceID to create a payment reminder."
+ws_remprint["C2"].value = "Select an unpaid InvoiceID to generate a reminder. This tab is output-only; use the sidebar for data entry."
 ws_remprint["C2"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="888888")
 ws_remprint.merge_cells("C2:H2")
 
@@ -1479,7 +1479,7 @@ ws_remprint["F5"].value = "PAYMENT REMINDER"
 ws_remprint["F5"].font = Font(name=FONT_DISPLAY, bold=True, size=22, color="8D6A4F")
 ws_remprint["F5"].alignment = Alignment(horizontal="right")
 ws_remprint.merge_cells("F5:H5")
-ws_remprint["F6"].value = '=IF($B$2="","Select Invoice ID above",$B$2)'
+ws_remprint["F6"].value = '=IF($B$2="","Choose an Invoice ID above",$B$2)'
 ws_remprint["F6"].font = Font(name=FONT_DEFAULT, bold=True, size=13, color="8D6A4F")
 ws_remprint["F6"].alignment = Alignment(horizontal="right")
 ws_remprint.merge_cells("F6:H6")
@@ -1518,7 +1518,7 @@ for row in range(22, 27):
     ws_remprint[f"A{row}"].font = Font(name=FONT_DEFAULT, size=10)
     ws_remprint[f"A{row}"].alignment = Alignment(wrap_text=True, vertical="top")
 
-ws_remprint["A22"].value = '=IF($B$2="","Select an Invoice ID above to prepare a reminder.",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"The selected invoice has no outstanding balance.","Dear "&IFERROR(INDEX(Clients[ContactName],J6),IFERROR(INDEX(Clients[ClientName],J6),"Client"))&","))'
+ws_remprint["A22"].value = '=IF($B$2="","Choose an Invoice ID above to prepare a reminder.",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"The selected invoice has no outstanding balance.","Dear "&IFERROR(INDEX(Clients[ContactName],J6),IFERROR(INDEX(Clients[ClientName],J6),"Client"))&","))'
 ws_remprint["A23"].value = '=IF($B$2="","",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"","This is a friendly reminder that invoice "&$B$2&" remains unpaid."))'
 ws_remprint["A24"].value = '=IF($B$2="","",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"","The outstanding balance is "&IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0),"")&TEXT(IFERROR(INDEX(Invoices[BalanceDue],J5),0),"#,##0.00")&"."))'
 ws_remprint["A25"].value = '=IF($B$2="","",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"","The original due date was "&TEXT(IFERROR(INDEX(Invoices[DueDate],J5),TODAY()),"yyyy-mm-dd")&"."))'
@@ -1600,17 +1600,17 @@ r += 1
 
 qs_steps = [
     "1.  Go to the Settings sheet. Fill in your business name, address, currency symbol, and tax label.",
-    "2.  Go to the Clients sheet. Add one row per client.",
-    "3.  Go to the Items sheet. Add your standard services or products.",
-    "4.  Go to the Invoices sheet. Use the Next Invoice ID helper in row 1, or leave InvoiceID blank in Google Sheets and let the automation assign it.",
-    "5.  Add a new row in Invoices: enter DocType, ClientID, dates, and notes. Totals and status calculate automatically and the next suggested InvoiceID updates itself.",
-    "6.  Go to Invoice_Lines. Add rows for that InvoiceID. In Google Sheets, choosing an ItemID auto-fills default description, unit type, unit rate, and tax rate.",
-    "7.  In Google Sheets, the action sidebar can add records by button and new rows inherit formulas and formatting automatically.",
+    "2.  In Google Sheets, use the FreelanceFlow action sidebar as the main data-entry workflow. It follows the active sheet automatically.",
+    "3.  Go to the Clients sheet or sidebar and add one row per client.",
+    "4.  Go to the Items sheet or sidebar and add your standard services or products.",
+    "5.  Go to the Invoices sheet. Use the Next Invoice ID helper in row 1, or leave InvoiceID blank in Google Sheets and let the automation assign it.",
+    "6.  Add a new row in Invoices or use the sidebar: enter DocType, ClientID, dates, and notes. Totals and status calculate automatically and the next suggested InvoiceID updates itself.",
+    "7.  Go to Invoice_Lines. Add rows for that InvoiceID. In Google Sheets, choosing an ItemID auto-fills default description, unit type, unit rate, and tax rate.",
     "8.  When you send the invoice: enter the SendDate. Status changes to Sent automatically.",
-    "9.  Open Invoice_Print, type the InvoiceID in the green cell, then print or export to PDF.",
-    "10. Use Reminder_Print when you want a ready-to-send payment reminder with the live outstanding amount.",
-    "11. When payment arrives: add a row to Payments (InvoiceID, Date, Amount). Status updates automatically.",
-    "12. For unpaid invoices: add a row to FollowUps. Set NextFollowUpDate. Dashboard will remind you.",
+    "9.  Use Invoice_Print, Estimate_Print, and Reminder_Print only for preview/export. These tabs are output-only and should not be edited directly.",
+    "10. When payment arrives: add a row to Payments from the sidebar. Status updates automatically and overpayments are blocked.",
+    "11. For unpaid invoices: add a row to FollowUps from the sidebar. Paid and void invoices are blocked from follow-up entry.",
+    "12. Dashboard and print tabs are protected or should be re-protected after Google import. If needed, run FreelanceFlow > Reapply Sheet Safeguards.",
 ]
 for step in qs_steps:
     c = readme_write(ws_readme, r, 1, step, size=10)
@@ -1683,17 +1683,17 @@ r += 1
 
 faqs = [
     ("How do I add a new client?",
-     "Go to the Clients sheet. Add a new row at the bottom. Fill in ClientID (next CLT-###), ClientName, and set ActiveStatus to Active."),
+     "Use the FreelanceFlow sidebar on the Clients sheet. The ClientID is assigned automatically and the print sheets will use the saved billing details."),
     ("How do I add a new invoice safely in Google Sheets?",
-     "Use the FreelanceFlow action sidebar. It can create the invoice for you, and manual invoice rows also get an automatic InvoiceID, formulas, and formatting support."),
+     "Use the FreelanceFlow action sidebar. It creates the invoice, uses readable dropdowns, validates the client, and keeps the sheet-aware workflow in sync with the active tab."),
     ("How do I mark an invoice as paid?",
-     "Go to the Payments sheet. Add a row with the InvoiceID and the full amount. InvoiceStatus will update to Paid automatically."),
+     "Use the Payment panel in the sidebar. It only shows unpaid invoices with a remaining balance and blocks payments that would overpay the invoice."),
     ("How do I record a partial payment?",
-     "Go to Payments and add a row with the partial amount. Status will show Partial until the full balance is covered."),
+     "Use the Payment panel in the sidebar and enter the partial amount. Status will show Partial until the full balance is covered."),
     ("How do I void an invoice?",
      "Go to the Invoices sheet. Find the invoice row. Set VoidFlag to Yes. Status will change to Void immediately."),
     ("How do I print an invoice?",
-     "Go to Invoice_Print. Type the InvoiceID into the green cell (B2). The invoice loads automatically. Use File > Print."),
+     "Go to Invoice_Print. Choose the InvoiceID in the green cell (B2). The invoice loads automatically. Use File > Print."),
     ("How do I create a reminder / Mahnung?",
      "Go to Reminder_Print. Select the InvoiceID in B2. The reminder text, overdue context, and outstanding amount fill automatically."),
 ]
@@ -1719,8 +1719,9 @@ compat_note = (
     "SUPPORTED: Microsoft Excel 2016 or newer (Microsoft 365 recommended). "
     "This workbook intentionally avoids dynamic-array-only functions so it opens cleanly in classic Excel builds.\n\n"
     "GOOGLE SHEETS: Use the dedicated Google import file plus Apps Script companion. "
-    "The Google edition includes an action sidebar, automatic row formula carry-down, "
-    "and item default auto-fill for invoice lines."
+    "The Google edition uses a sidebar-first workflow, automatic row formula carry-down, "
+    "sheet-aware form switching, stronger entry validation, and item default auto-fill for invoice lines. "
+    "Dashboard and print sheets should remain output-only; if protections are missing after import, run FreelanceFlow > Reapply Sheet Safeguards."
 )
 ws_readme.cell(row=r, column=1, value=compat_note).font = Font(name=FONT_DEFAULT, size=10)
 ws_readme.cell(row=r, column=1).alignment = Alignment(wrap_text=True, vertical="top")
