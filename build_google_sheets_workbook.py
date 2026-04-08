@@ -60,6 +60,20 @@ def convert_formula(formula: str) -> str:
     return out
 
 
+def localize_formula(formula: str) -> str:
+    out = []
+    in_string = False
+    for ch in formula:
+        if ch == '"':
+            in_string = not in_string
+            out.append(ch)
+        elif ch == "," and not in_string:
+            out.append(";")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 def convert_all_formulas(wb) -> int:
     changed = 0
     for ws in wb.worksheets:
@@ -68,6 +82,20 @@ def convert_all_formulas(wb) -> int:
                 v = cell.value
                 if isinstance(v, str) and v.startswith("="):
                     nv = convert_formula(v)
+                    if nv != v:
+                        cell.value = nv
+                        changed += 1
+    return changed
+
+
+def localize_all_formulas(wb) -> int:
+    changed = 0
+    for ws in wb.worksheets:
+        for row in ws.iter_rows(min_row=1, max_row=ws.max_row, min_col=1, max_col=ws.max_column):
+            for cell in row:
+                v = cell.value
+                if isinstance(v, str) and v.startswith("="):
+                    nv = localize_formula(v)
                     if nv != v:
                         cell.value = nv
                         changed += 1
@@ -123,12 +151,14 @@ def main() -> int:
     formula_changes = convert_all_formulas(wb)
     removed_tables = remove_tables(wb)
     fill_google_friendly_derived_ranges(wb)
+    localized_formulas = localize_all_formulas(wb)
     ensure_named_ranges_for_print(wb)
     wb.save(OUTPUT_XLSX)
     wb.close()
 
     print(f"Saved: {OUTPUT_XLSX}")
     print(f"Converted formulas: {formula_changes}")
+    print(f"Localized formulas: {localized_formulas}")
     print(f"Removed Excel tables: {removed_tables}")
     return 0
 
