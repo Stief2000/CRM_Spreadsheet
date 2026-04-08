@@ -1,5 +1,5 @@
-"""
-FreelanceFlow v1.0 — Workbook Build Script
+﻿"""
+FreelanceFlow v1.0  -  Workbook Build Script
 Builds FreelanceFlow_v1.xlsx from finalized specification.
 
 Run: python build_workbook.py
@@ -18,18 +18,32 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.page import PageMargins
+from openpyxl.chart import DoughnutChart, LineChart, Reference
+from openpyxl.chart.label import DataLabelList
+from openpyxl.chart.series import DataPoint
+from openpyxl.chart.shapes import GraphicalProperties
+from openpyxl.cell.cell import MergedCell
 
 # ---------------------------------------------------------------------------
-# Constants — colors and styles
+# Constants  -  colors and styles
 # ---------------------------------------------------------------------------
-C_HEADER_BG   = "1E293B"   # deep slate — header rows
+C_HEADER_BG   = "5B7284"   # deep slate blue  -  header rows
 C_HEADER_FG   = "FFFFFF"   # white text on header
-C_REQUIRED    = "EFF6FF"   # ice blue — required input
-C_DERIVED     = "F8FAFC"   # near-white gray — formula / derived
-C_DIVIDER     = "E2E8F0"   # light gray — section dividers
-C_WARNING     = "FEF2F2"   # light red — overdue / alerts
+C_REQUIRED    = "FFF6DD"   # warm yellow  -  required input
+C_DERIVED     = "ECF3F9"   # blue-gray  -  formula / derived
+C_DIVIDER     = "D6E0E8"   # light gray  -  section dividers
+C_WARNING     = "FFF0E5"   # warm alert  -  overdue / alerts
 C_WHITE       = "FFFFFF"
-C_HELPER      = "F8FAFC"   # light gray — helper cells (read-only prompts)
+C_HELPER      = "F3F7FA"   # light gray  -  helper cells (read-only prompts)
+C_SURFACE     = "EDF3F7"   # workbook background
+C_PANEL       = "FFFFFF"   # card surface
+C_PANEL_ALT   = "F7FBFE"   # alternate card surface
+C_ACCENT      = "7E9AAD"   # muted blue accent
+C_ACCENT_SOFT = "DDE8F0"   # soft accent background
+C_TEXT_MUTED  = "5F6F7D"   # muted text
+C_HERO_BG     = "3F5668"   # dashboard hero top
+C_HERO_BG_2   = "5C768B"   # dashboard hero subtitle
+C_KPI_VALUE   = "E8F1F7"   # emphasized KPI number cell
 
 # Status badge colors: (background_hex, text_hex)
 C_STATUS = {
@@ -42,6 +56,7 @@ C_STATUS = {
 }
 
 FONT_DEFAULT  = "Calibri"
+FONT_DISPLAY  = "Cambria"
 FONT_SIZE     = 11
 PASSWORD      = "freelanceflow"
 
@@ -55,8 +70,41 @@ def body_font(bold=False):
     return Font(name=FONT_DEFAULT, bold=bold, size=FONT_SIZE)
 
 def thin_border():
-    s = Side(style="thin", color="CCCCCC")
+    s = Side(style="thin", color="CBD6DF")
     return Border(left=s, right=s, top=s, bottom=s)
+
+def medium_border(color="C7D4DF"):
+    s = Side(style="medium", color=color)
+    return Border(left=s, right=s, top=s, bottom=s)
+
+def style_sheet_surface(ws, cell_range):
+    for row in ws[cell_range]:
+        for cell in row:
+            cell.fill = hfill(C_SURFACE)
+
+def style_card(ws, cell_range, alt=False):
+    bg = C_PANEL_ALT if alt else C_PANEL
+    rows = ws[cell_range]
+    min_row = rows[0][0].row
+    max_row = rows[-1][-1].row
+    min_col = rows[0][0].column
+    max_col = rows[-1][-1].column
+
+    # Soft card surface without dense gridlines.
+    for row in ws[cell_range]:
+        for cell in row:
+            cell.fill = hfill(bg)
+            cell.border = Border()
+
+    edge = Side(style="thin", color="C7D4DF")
+    none = Side(style=None)
+    for r in range(min_row, max_row + 1):
+        for c in range(min_col, max_col + 1):
+            left = edge if c == min_col else none
+            right = edge if c == max_col else none
+            top = edge if r == min_row else none
+            bottom = edge if r == max_row else none
+            ws.cell(row=r, column=c).border = Border(left=left, right=right, top=top, bottom=bottom)
 
 def style_header(cell, text):
     cell.value = text
@@ -80,6 +128,25 @@ def style_optional(cell):
 def set_col_width(ws, col_letter, width):
     ws.column_dimensions[col_letter].width = width
 
+def auto_fit_columns(ws, min_width=8, max_width=40):
+    for col_cells in ws.iter_cols(min_col=1, max_col=ws.max_column):
+        letter = get_column_letter(col_cells[0].column)
+        if ws.column_dimensions[letter].hidden:
+            continue
+        max_len = 0
+        for cell in col_cells:
+            if isinstance(cell, MergedCell):
+                continue
+            value = cell.value
+            if value is None:
+                continue
+            if isinstance(value, str) and value.startswith("="):
+                continue
+            text = value.isoformat() if isinstance(value, date) else str(value)
+            max_len = max(max_len, len(text.strip()))
+        if max_len:
+            ws.column_dimensions[letter].width = max(min_width, min(max_width, max_len + 2))
+
 def protect_sheet(ws, leave_unlocked=None):
     """Lock all cells, then unlock specified cells. leave_unlocked = list of cell addresses."""
     ws.protection.sheet = True
@@ -89,7 +156,7 @@ def protect_sheet(ws, leave_unlocked=None):
         for addr in leave_unlocked:
             ws[addr].protection = Protection(locked=False)
 
-def add_table(ws, name, ref, style_name="TableStyleMedium2"):
+def add_table(ws, name, ref, style_name="TableStyleLight9"):
     tbl = Table(displayName=name, ref=ref)
     tbl.tableStyleInfo = TableStyleInfo(
         name=style_name,
@@ -139,6 +206,8 @@ def write_header_row(ws, row_num, headers, start_col=1):
 # 1. BUILD WORKBOOK
 # ---------------------------------------------------------------------------
 wb = Workbook()
+wb.calculation.fullCalcOnLoad = True
+wb.calculation.forceFullCalc = True
 
 # Remove default sheet
 wb.remove(wb.active)
@@ -155,6 +224,21 @@ ws_followups = wb.create_sheet("FollowUps")
 ws_dashboard = wb.create_sheet("Dashboard")
 ws_invprint  = wb.create_sheet("Invoice_Print")
 ws_estprint  = wb.create_sheet("Estimate_Print")
+ws_remprint  = wb.create_sheet("Reminder_Print")
+
+# Subtle tab color system for navigation and visual hierarchy.
+ws_readme.sheet_properties.tabColor = "8AA5B8"
+ws_settings.sheet_properties.tabColor = "A8BDC9"
+ws_clients.sheet_properties.tabColor = "A8BDC9"
+ws_items.sheet_properties.tabColor = "A8BDC9"
+ws_invoices.sheet_properties.tabColor = "87A8BC"
+ws_lines.sheet_properties.tabColor = "87A8BC"
+ws_payments.sheet_properties.tabColor = "87A8BC"
+ws_followups.sheet_properties.tabColor = "87A8BC"
+ws_dashboard.sheet_properties.tabColor = "5F7D93"
+ws_invprint.sheet_properties.tabColor = "B79A8A"
+ws_estprint.sheet_properties.tabColor = "B79A8A"
+ws_remprint.sheet_properties.tabColor = "B79A8A"
 
 # ---------------------------------------------------------------------------
 # 2. SETTINGS SHEET
@@ -236,7 +320,7 @@ clients_data = [
 
 # Header row uses display names; table columns use clean names
 # Rebuild header row with clean names for table (openpyxl table needs clean names)
-# Use clean names in row 1 for the table to work, put asterisks in row 2 as a note — actually no.
+# Use clean names in row 1 for the table to work, put asterisks in row 2 as a note  -  actually no.
 # Better: use clean names for table columns. Asterisk indicators go in a separate note row or
 # we rely on cell color (yellow) to indicate required. Per ux_rules: use asterisk in header.
 # openpyxl tables can have any header text. Let's keep the asterisk in the display header.
@@ -258,7 +342,7 @@ ws_clients.add_data_validation(dv_active)
 dv_active.sqref = f"M2:M1000"
 
 last_row_clients = 1 + len(clients_data)
-add_table(ws_clients, "Clients", f"A1:M{last_row_clients}", "TableStyleMedium9")
+add_table(ws_clients, "Clients", f"A1:M{last_row_clients}", "TableStyleLight9")
 
 ws_clients.protection.sheet = True
 ws_clients.protection.password = PASSWORD
@@ -287,7 +371,7 @@ items_data = [
     ("ITM-002","Logo Design","Custom logo design including 3 concepts and 2 revision rounds",850.00,"Project",0,"Active"),
     ("ITM-003","Copywriting","Website or marketing copywriting",0.12,"Word",0,"Active"),
     ("ITM-004","Social Media Management","Monthly social media content planning and scheduling",600.00,"Project",0,"Active"),
-    ("ITM-005","Web Design — Hourly","Hourly rate for web design and development work",95.00,"Hour",0,"Active"),
+    ("ITM-005","Web Design  -  Hourly","Hourly rate for web design and development work",95.00,"Hour",0,"Active"),
     ("ITM-006","Brand Style Guide","Comprehensive visual identity documentation",1200.00,"Project",0,"Active"),
     ("ITM-007","Consultation","General business or creative consultation",150.00,"Hour",0,"Active"),
     ("ITM-008","Rush Fee","Surcharge for expedited turnaround (under 72 hours)",200.00,"Item",0,"Active"),
@@ -314,7 +398,7 @@ ws_items.add_data_validation(dv_active_items)
 dv_active_items.sqref = "G2:G1000"
 
 last_row_items = 1 + len(items_data)
-add_table(ws_items, "Items", f"A1:G{last_row_items}", "TableStyleMedium9")
+add_table(ws_items, "Items", f"A1:G{last_row_items}", "TableStyleLight9")
 
 ws_items.protection.sheet = True
 ws_items.protection.password = PASSWORD
@@ -338,19 +422,19 @@ ws_invoices["A1"].font = Font(name=FONT_DEFAULT, bold=True, size=FONT_SIZE)
 ws_invoices["A1"].fill = hfill(C_HELPER)
 ws_invoices["A1"].protection = Protection(locked=True)
 
-ws_invoices["B1"].value = '="INV-"&TEXT(VLOOKUP("NextInvoiceNumber",Settings[[Key]:[Value]],2,0),"000")'
+ws_invoices["B1"].value = '="INV-"&TEXT(MAX($O$4:$O$1000)+1,"000")'
 ws_invoices["B1"].font = Font(name=FONT_DEFAULT, bold=True, size=FONT_SIZE, color="1A6B3A")
 ws_invoices["B1"].fill = hfill(C_HELPER)
 ws_invoices["B1"].protection = Protection(locked=True)
 
-ws_invoices["C1"].value = "← Copy this value, paste as text into InvoiceID column. Then go to Settings and add 1 to NextInvoiceNumber."
+ws_invoices["C1"].value = "<- Copy this value into InvoiceID. It updates automatically to the next free invoice number."
 ws_invoices["C1"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="666666")
 ws_invoices["C1"].fill = hfill(C_HELPER)
 ws_invoices["C1"].protection = Protection(locked=True)
 ws_invoices.merge_cells("C1:N1")
 ws_invoices.row_dimensions[1].height = 16
 
-# Row 2: Duplicate InvoiceID warning — fires automatically if any ID is reused
+# Row 2: Duplicate InvoiceID warning  -  fires automatically if any ID is reused
 ws_invoices["A2"].value = "ID Check:"
 ws_invoices["A2"].font = Font(name=FONT_DEFAULT, bold=True, size=9, color="2D3748")
 ws_invoices["A2"].fill = hfill(C_HELPER)
@@ -359,8 +443,8 @@ ws_invoices["A2"].protection = Protection(locked=True)
 ws_invoices["B2"].value = (
     '=IF(SUMPRODUCT((COUNTIF(Invoices[InvoiceID],Invoices[InvoiceID])>1)'
     '*(Invoices[InvoiceID]<>""))>0,'
-    '"⚠ DUPLICATE InvoiceID detected — check column A immediately!",'
-    '"✓ All InvoiceIDs are unique")'
+    '"[!] DUPLICATE InvoiceID detected  -  check column A immediately!",'
+    '"[OK] All InvoiceIDs are unique")'
 )
 ws_invoices["B2"].font = Font(name=FONT_DEFAULT, bold=True, size=9)
 ws_invoices["B2"].fill = hfill(C_HELPER)
@@ -393,13 +477,13 @@ inv_derived_cols  = {11, 12, 13, 14} # InvoiceTotal, TotalPaid, BalanceDue, Invo
 
 invoices_data = [
     # InvoiceID, DocType, ClientID, IssueDate, SendDate, DueDate, PaymentTerms, ClientNote, InternalNote, VoidFlag
-    ("INV-001","Invoice","CLT-001",date(2026,1,10),date(2026,1,10),date(2026,2,9),"Net 30","Thank you for your business — we look forward to working with you again.","Meridian rebrand. Two payments received.",""),
+    ("INV-001","Invoice","CLT-001",date(2026,1,10),date(2026,1,10),date(2026,2,9),"Net 30","Thank you for your business  -  we look forward to working with you again.","Meridian rebrand. Two payments received.",""),
     ("INV-002","Invoice","CLT-002",date(2026,1,20),date(2026,1,21),date(2026,2,20),"Net 30","Please reference invoice number on payment. Bank details on file.","Halverson Jan retainer. One partial payment.",""),
     ("INV-003","Estimate","CLT-003",date(2026,2,1),None,None,"","This estimate is valid for 30 days from the date of issue.","Willow Tree website scope. Not yet sent.",""),
-    ("INV-004","Invoice","CLT-001",date(2026,2,14),None,None,"","Thank you — please let us know if you have any questions.","Meridian brand guidelines. Not yet sent.",""),
+    ("INV-004","Invoice","CLT-001",date(2026,2,14),None,None,"","Thank you  -  please let us know if you have any questions.","Meridian brand guidelines. Not yet sent.",""),
     ("INV-005","Invoice","CLT-004",date(2026,3,1),date(2026,3,2),date(2026,4,30),"Net 30","We appreciate the opportunity to work with your team.","Nova Brand logo package. Sent. Due date in future.",""),
     ("INV-006","Invoice","CLT-002",date(2025,11,15),date(2025,11,16),date(2025,12,16),"Net 30","Thank you for your continued business.","Halverson Nov retainer. Zero payments. Past due.",""),
-    ("INV-007","Invoice","CLT-003",date(2026,1,5),date(2026,1,6),date(2026,2,5),"Net 30","Thank you for your business.","Willow Tree social media retainer. Voided — duplicate.","Yes"),
+    ("INV-007","Invoice","CLT-003",date(2026,1,5),date(2026,1,6),date(2026,2,5),"Net 30","Thank you for your business.","Willow Tree social media retainer. Voided  -  duplicate.","Yes"),
 ]
 
 # InvoiceStatus formula (col N = column 14, relative to row r)
@@ -468,7 +552,25 @@ dv_clientid.sqref = f"C{INVOICES_DATA_START}:C1000"
 
 # Table covers rows 3 to data end
 last_row_inv = INVOICES_DATA_START - 1 + len(invoices_data)
-add_table(ws_invoices, "Invoices", f"A{INVOICES_HDR_ROW}:N{last_row_inv}", "TableStyleMedium2")
+add_table(ws_invoices, "Invoices", f"A{INVOICES_HDR_ROW}:N{last_row_inv}", "TableStyleLight10")
+
+# Hidden dashboard helper block (O:U) for legacy-safe lookups.
+for col_letter in ("O", "P", "Q", "R", "S", "T"):
+    ws_invoices.column_dimensions[col_letter].hidden = True
+    ws_invoices.column_dimensions[col_letter].width = 1
+
+for r in range(INVOICES_DATA_START, 1001):
+    ws_invoices.cell(row=r, column=15, value=f'=IFERROR(VALUE(RIGHT(A{r},3)),0)')                                    # O invoice number helper
+    ws_invoices.cell(row=r, column=16, value=f'=IF(N{r}="Overdue",COUNTIF($N$4:N{r},"Overdue"),"")')               # P rank
+    ws_invoices.cell(row=r, column=17, value=f"=A{r}")                                                               # Q invoice id
+    ws_invoices.cell(row=r, column=18, value=f'=IFERROR(VLOOKUP(C{r},Clients!$A$2:$M$1000,2,FALSE),C{r})')         # R client name
+    ws_invoices.cell(row=r, column=19, value=f"=F{r}")                                                               # S due date
+    ws_invoices.cell(row=r, column=20, value=f"=M{r}")                                                               # T balance
+    ws_invoices.cell(row=r, column=21, value=f"=N{r}")                                                               # U status
+    for c in range(15, 22):
+        style_derived(ws_invoices.cell(row=r, column=c))
+    ws_invoices.cell(row=r, column=19).number_format = "YYYY-MM-DD"
+    ws_invoices.cell(row=r, column=20).number_format = "#,##0.00"
 
 # Status badge conditional formatting on InvoiceStatus column (N)
 _status_range = f"N{INVOICES_DATA_START}:N1000"
@@ -512,20 +614,20 @@ for i, w in enumerate(widths_lines):
 
 lines_data = [
     # InvoiceID, SortOrder, ItemID, Description, Quantity, UnitType, UnitRate, DiscountPct, TaxRate
-    ("INV-001",1,"ITM-001","Brand Strategy Session — Meridian Roast Co.",1,"Session",250.00,0,0),
-    ("INV-001",2,"ITM-002","Custom Logo Design — Full Package",1,"Project",850.00,0,0),
-    ("INV-001",3,"ITM-008","Rush Fee — Expedited logo delivery",1,"Item",200.00,0,0),
+    ("INV-001",1,"ITM-001","Brand Strategy Session  -  Meridian Roast Co.",1,"Session",250.00,0,0),
+    ("INV-001",2,"ITM-002","Custom Logo Design  -  Full Package",1,"Project",850.00,0,0),
+    ("INV-001",3,"ITM-008","Rush Fee  -  Expedited logo delivery",1,"Item",200.00,0,0),
     ("INV-002",1,"ITM-007","Legal Marketing Consultation",3,"Hour",150.00,0,0),
     ("INV-002",2,"ITM-005","Website Copy Review and Edits",4,"Hour",95.00,10,0),
-    ("INV-003",1,"ITM-005","Website Design — Discovery Phase",8,"Hour",95.00,0,0),
+    ("INV-003",1,"ITM-005","Website Design  -  Discovery Phase",8,"Hour",95.00,0,0),
     ("INV-003",2,"ITM-003","Homepage Copywriting (approx. 1200 words)",1200,"Word",0.12,0,0),
     ("INV-003",3,"ITM-009","Print Brochure Layout",6,"Hour",75.00,0,0),
-    ("INV-004",1,"ITM-006","Brand Style Guide — Full Document",1,"Project",1200.00,0,0),
+    ("INV-004",1,"ITM-006","Brand Style Guide  -  Full Document",1,"Project",1200.00,0,0),
     ("INV-004",2,"ITM-009","Print-ready export and file prep",2,"Hour",75.00,0,0),
-    ("INV-005",1,"ITM-002","Logo Design — Nova Brand subcontract package",1,"Project",850.00,15,0),
-    ("INV-006",1,"ITM-007","Strategic Marketing Consultation — November",2,"Hour",150.00,0,0),
-    ("INV-006",2,"ITM-005","Website Updates — November hours",5,"Hour",95.00,0,0),
-    ("INV-007",1,"ITM-004","Social Media Management — January",1,"Project",600.00,0,0),
+    ("INV-005",1,"ITM-002","Logo Design  -  Nova Brand subcontract package",1,"Project",850.00,15,0),
+    ("INV-006",1,"ITM-007","Strategic Marketing Consultation  -  November",2,"Hour",150.00,0,0),
+    ("INV-006",2,"ITM-005","Website Updates  -  November hours",5,"Hour",95.00,0,0),
+    ("INV-007",1,"ITM-004","Social Media Management  -  January",1,"Project",600.00,0,0),
 ]
 
 # Column map: A=InvoiceID(1), B=SortOrder(2), C=ItemID(3), D=Description(4),
@@ -573,7 +675,24 @@ ws_lines.add_data_validation(dv_item_lines)
 dv_item_lines.sqref = "C2:C2000"
 
 last_row_lines = 1 + len(lines_data)
-add_table(ws_lines, "Invoice_Lines", f"A1:N{last_row_lines}", "TableStyleMedium2")
+add_table(ws_lines, "Invoice_Lines", f"A1:N{last_row_lines}", "TableStyleLight10")
+
+# Hidden print-lookup helper block (O:V) for compatibility-safe VLOOKUP on print sheets.
+for col_letter in ("O", "P", "Q", "R", "S", "T", "U", "V"):
+    ws_lines.column_dimensions[col_letter].hidden = True
+    ws_lines.column_dimensions[col_letter].width = 1
+
+for r in range(2, 2001):
+    ws_lines.cell(row=r, column=15, value=f'=IF(A{r}="","",A{r}&"|"&TEXT(B{r},"000000"))')   # O key
+    ws_lines.cell(row=r, column=16, value=f"=D{r}")  # P description
+    ws_lines.cell(row=r, column=17, value=f"=E{r}")  # Q qty
+    ws_lines.cell(row=r, column=18, value=f"=F{r}")  # R unit
+    ws_lines.cell(row=r, column=19, value=f"=G{r}")  # S rate
+    ws_lines.cell(row=r, column=20, value=f"=H{r}")  # T discount
+    ws_lines.cell(row=r, column=21, value=f"=I{r}")  # U tax
+    ws_lines.cell(row=r, column=22, value=f"=N{r}")  # V line total
+    for c in range(15, 23):
+        style_derived(ws_lines.cell(row=r, column=c))
 
 ws_lines.protection.sheet = True
 ws_lines.protection.password = PASSWORD
@@ -599,10 +718,10 @@ for i, w in enumerate(widths_pay):
     set_col_width(ws_payments, get_column_letter(i+1), w)
 
 payments_data = [
-    ("PAY-001","INV-001",date(2026,1,15),650.00,"Bank Transfer","TXN-88421","First payment received — deposit before delivery"),
-    ("PAY-002","INV-001",date(2026,2,8),650.00,"Bank Transfer","TXN-91034","Second payment — balance cleared. INV-001 now Paid."),
+    ("PAY-001","INV-001",date(2026,1,15),650.00,"Bank Transfer","TXN-88421","First payment received  -  deposit before delivery"),
+    ("PAY-002","INV-001",date(2026,2,8),650.00,"Bank Transfer","TXN-91034","Second payment  -  balance cleared. INV-001 now Paid."),
     ("PAY-003","INV-002",date(2026,2,5),400.00,"Check","CHK-4471","Partial payment received. Balance 392.00 still outstanding."),
-    ("PAY-004","INV-007",date(2026,1,20),600.00,"Bank Transfer","TXN-90011","Full payment received — invoice later voided as duplicate. VoidFlag overrides Paid."),
+    ("PAY-004","INV-007",date(2026,1,20),600.00,"Bank Transfer","TXN-90011","Full payment received  -  invoice later voided as duplicate. VoidFlag overrides Paid."),
 ]
 
 for r_idx, row in enumerate(payments_data):
@@ -625,7 +744,24 @@ ws_payments.add_data_validation(dv_pay_method)
 dv_pay_method.sqref = "E2:E1000"
 
 last_row_payments = 1 + len(payments_data)
-add_table(ws_payments, "Payments", f"A1:G{last_row_payments}", "TableStyleMedium9")
+add_table(ws_payments, "Payments", f"A1:G{last_row_payments}", "TableStyleLight9")
+
+# Hidden dashboard helper block (H:M): reverse rank + display fields for recent payments.
+for col_letter in ("H", "I", "J", "K", "L", "M"):
+    ws_payments.column_dimensions[col_letter].hidden = True
+    ws_payments.column_dimensions[col_letter].width = 1
+
+for r in range(2, 1001):
+    ws_payments.cell(row=r, column=8, value=f'=IF(A{r}="","",COUNTA($A$2:$A$1000)-COUNTIF($A$2:A{r},"<>")+1)')  # H reverse rank
+    ws_payments.cell(row=r, column=9, value=f"=A{r}")   # I payment id
+    ws_payments.cell(row=r, column=10, value=f"=B{r}")  # J invoice id
+    ws_payments.cell(row=r, column=11, value=f"=C{r}")  # K payment date
+    ws_payments.cell(row=r, column=12, value=f"=D{r}")  # L amount
+    ws_payments.cell(row=r, column=13, value=f"=E{r}")  # M method
+    for c in range(8, 14):
+        style_derived(ws_payments.cell(row=r, column=c))
+    ws_payments.cell(row=r, column=11).number_format = "YYYY-MM-DD"
+    ws_payments.cell(row=r, column=12).number_format = "#,##0.00"
 
 ws_payments.protection.sheet = True
 ws_payments.protection.password = PASSWORD
@@ -653,7 +789,7 @@ followups_data = [
     ("FU-001","INV-002",date(2026,2,22),"Email","Tom Beck","Sent polite reminder that $392 balance is still outstanding. Provided bank details again.","No Response",date(2026,3,1),"Yes"),
     ("FU-002","INV-002",date(2026,3,1),"Phone","Tom Beck","Reached Tom directly. He confirmed the oversight and said check would go out this week.","Promise to Pay",None,"Yes"),
     ("FU-003","INV-006",date(2026,1,5),"Email","Tom Beck","First reminder sent for overdue Nov invoice. Attached invoice copy.","No Response",date(2026,1,15),None),
-    ("FU-004","INV-006",date(2026,1,15),"Email","Tom Beck","Second reminder — noted balance and late payment clause.","No Response",date(2026,1,28),None),
+    ("FU-004","INV-006",date(2026,1,15),"Email","Tom Beck","Second reminder  -  noted balance and late payment clause.","No Response",date(2026,1,28),None),
     ("FU-005","INV-006",date(2026,1,28),"Phone","Tom Beck","Left voicemail. No return call.","No Response",date(2026,2,7),None),
     ("FU-006","INV-006",date(2026,2,7),"Phone","Tom Beck","Reached Tom. He disputed one line item (web updates). Agreed to review and respond.","Disputed",date(2026,2,14),None),
     ("FU-007","INV-006",date(2026,2,14),"Email","Tom Beck","Sent itemized breakdown of Nov web hours. Awaiting resolution.","No Response",date(2026,3,1),None),
@@ -686,7 +822,23 @@ ws_followups.add_data_validation(dv_resolved)
 dv_resolved.sqref = "I2:I1000"
 
 last_row_fu = 1 + len(followups_data)
-add_table(ws_followups, "FollowUps", f"A1:I{last_row_fu}", "TableStyleMedium9")
+add_table(ws_followups, "FollowUps", f"A1:I{last_row_fu}", "TableStyleLight9")
+
+# Hidden dashboard helper block (J:O): open follow-up rank + display fields.
+for col_letter in ("J", "K", "L", "M", "N", "O"):
+    ws_followups.column_dimensions[col_letter].hidden = True
+    ws_followups.column_dimensions[col_letter].width = 1
+
+for r in range(2, 1001):
+    ws_followups.cell(row=r, column=10, value=f'=IF(AND(H{r}<>"",H{r}<=TODAY(),I{r}<>"Yes"),COUNTIFS($H$2:H{r},"<="&TODAY(),$I$2:I{r},"<>Yes",$H$2:H{r},"<>"),"")')  # J rank
+    ws_followups.cell(row=r, column=11, value=f"=A{r}")  # K FollowUpID
+    ws_followups.cell(row=r, column=12, value=f"=B{r}")  # L InvoiceID
+    ws_followups.cell(row=r, column=13, value=f"=H{r}")  # M NextFollowUpDate
+    ws_followups.cell(row=r, column=14, value=f"=D{r}")  # N Channel
+    ws_followups.cell(row=r, column=15, value=f"=G{r}")  # O Outcome
+    for c in range(10, 16):
+        style_derived(ws_followups.cell(row=r, column=c))
+    ws_followups.cell(row=r, column=13).number_format = "YYYY-MM-DD"
 
 ws_followups.protection.sheet = True
 ws_followups.protection.password = PASSWORD
@@ -700,231 +852,286 @@ for r in range(2, 1001):
 # ---------------------------------------------------------------------------
 ws_dashboard.sheet_view.showGridLines = False
 
-def dash_label(ws, row, col, text, bold=False):
+def dash_label(ws, row, col, text, bold=False, color="1F2937"):
     c = ws.cell(row=row, column=col, value=text)
-    c.font = Font(name=FONT_DEFAULT, bold=bold, size=FONT_SIZE)
+    c.font = Font(name=FONT_DEFAULT, bold=bold, size=FONT_SIZE, color=color)
     c.alignment = Alignment(horizontal="left", vertical="center")
-    return c
-
-def dash_metric(ws, row, col, formula):
-    c = ws.cell(row=row, column=col, value=formula)
-    c.font = Font(name=FONT_DEFAULT, bold=True, size=14)
-    c.alignment = Alignment(horizontal="left", vertical="center")
-    c.number_format = '#,##0.00'
-    return c
-
-def dash_count(ws, row, col, formula):
-    c = ws.cell(row=row, column=col, value=formula)
-    c.font = Font(name=FONT_DEFAULT, bold=True, size=14)
-    c.alignment = Alignment(horizontal="left", vertical="center")
-    c.number_format = '0'
     return c
 
 # Title
-ws_dashboard["A1"].value = "FreelanceFlow — Dashboard"
-ws_dashboard["A1"].font = Font(name=FONT_DEFAULT, bold=True, size=16, color="2D3748")
-ws_dashboard.merge_cells("A1:F1")
-ws_dashboard.row_dimensions[1].height = 26
+ws_dashboard["A1"].value = "FreelanceFlow Dashboard"
+ws_dashboard["A1"].font = Font(name=FONT_DISPLAY, bold=True, size=24, color="FFFFFF")
+ws_dashboard.merge_cells("A1:I1")
+ws_dashboard.row_dimensions[1].height = 34
 
-ws_dashboard["A2"].value = "All figures update automatically when source data changes."
-ws_dashboard["A2"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="888888")
-ws_dashboard.merge_cells("A2:F2")
+ws_dashboard["A2"].value = "Operational snapshot for invoices, payments, and follow-up workload."
+ws_dashboard["A2"].font = Font(name=FONT_DEFAULT, italic=True, size=11, color="EAF2F7")
+ws_dashboard.merge_cells("A2:I2")
+ws_dashboard.row_dimensions[2].height = 20
+ws_dashboard["A3"].value = '=IFERROR("Updated: "&TEXT(TODAY(),"YYYY-MM-DD"),"")'
+ws_dashboard["A3"].font = Font(name=FONT_DEFAULT, size=9, color="EAF2F7")
+ws_dashboard.merge_cells("A3:I3")
+ws_dashboard.row_dimensions[3].height = 16
 
-# Section: Key Metrics (row 4-12)
+# KPI block
 ws_dashboard["A4"].value = "KEY METRICS"
 ws_dashboard["A4"].font = Font(name=FONT_DEFAULT, bold=True, size=11, color="FFFFFF")
-ws_dashboard["A4"].fill = hfill(C_HEADER_BG)
-ws_dashboard.merge_cells("A4:F4")
+ws_dashboard["A4"].fill = hfill("607D95")
+ws_dashboard.merge_cells("A4:D4")
 
 metrics = [
-    (5, "Total Open Balance",     '=SUMPRODUCT((Invoices[InvoiceStatus]<>"Paid")*(Invoices[InvoiceStatus]<>"Void")*(Invoices[InvoiceStatus]<>"Draft")*Invoices[BalanceDue])', True),
+    (5, "Total Open Balance", '=SUMPRODUCT((Invoices[InvoiceStatus]<>"Paid")*(Invoices[InvoiceStatus]<>"Void")*(Invoices[InvoiceStatus]<>"Draft")*Invoices[BalanceDue])', True),
     (6, "Total Collected This Month", '=SUMPRODUCT((MONTH(Payments[PaymentDate])=MONTH(TODAY()))*(YEAR(Payments[PaymentDate])=YEAR(TODAY()))*Payments[Amount])', True),
-    (7, "Overdue Balance",         '=SUMIF(Invoices[InvoiceStatus],"Overdue",Invoices[BalanceDue])', True),
-    (8, "Overdue Invoice Count",   '=COUNTIF(Invoices[InvoiceStatus],"Overdue")', False),
-    (9, "Open Invoice Count",      '=COUNTIFS(Invoices[InvoiceStatus],"Sent")+COUNTIFS(Invoices[InvoiceStatus],"Partial")+COUNTIFS(Invoices[InvoiceStatus],"Overdue")', False),
-    (10,"Follow-ups Due / Overdue",'=COUNTIFS(FollowUps[NextFollowUpDate],"<="&TODAY(),FollowUps[ResolvedFlag],"<>Yes")', False),
+    (7, "Overdue Balance", '=SUMIF(Invoices[InvoiceStatus],"Overdue",Invoices[BalanceDue])', True),
+    (8, "Overdue Invoice Count", '=COUNTIF(Invoices[InvoiceStatus],"Overdue")', False),
+    (9, "Open Invoice Count", '=COUNTIFS(Invoices[InvoiceStatus],"Sent")+COUNTIFS(Invoices[InvoiceStatus],"Partial")+COUNTIFS(Invoices[InvoiceStatus],"Overdue")', False),
+    (10, "Follow-ups Due / Overdue", '=COUNTIFS(FollowUps[NextFollowUpDate],"<="&TODAY(),FollowUps[ResolvedFlag],"<>Yes")', False),
 ]
-
 for row, label, formula, is_currency in metrics:
-    dash_label(ws_dashboard, row, 1, label, bold=True)
-    c = ws_dashboard.cell(row=row, column=3, value=formula)
-    c.font = Font(name=FONT_DEFAULT, bold=True, size=13, color="1A6B3A")
-    c.number_format = '#,##0.00' if is_currency else '0'
+    ws_dashboard[f"A{row}"].fill = hfill(C_PANEL_ALT if row % 2 == 0 else C_PANEL)
     ws_dashboard.merge_cells(f"A{row}:B{row}")
-    if row in (5, 6):
-        ws_dashboard[f"A{row}"].fill = hfill("F0FDF4")
-    if row == 7:
-        ws_dashboard[f"A{row}"].fill = hfill("FFFBEB")
-    if row == 8:
-        ws_dashboard[f"A{row}"].fill = hfill(C_WARNING)
+    dash_label(ws_dashboard, row, 1, label, bold=True, color="3A5163")
+    ws_dashboard.merge_cells(f"C{row}:D{row}")
+    val = ws_dashboard.cell(row=row, column=3, value=formula)
+    val.font = Font(name=FONT_DEFAULT, bold=True, size=15, color="355A74")
+    val.number_format = "#,##0.00" if is_currency else "0"
+    val.fill = hfill(C_KPI_VALUE)
+    ws_dashboard[f"A{row}"].border = thin_border()
+    ws_dashboard[f"B{row}"].border = thin_border()
+    ws_dashboard[f"C{row}"].border = thin_border()
+    ws_dashboard[f"D{row}"].border = thin_border()
+    ws_dashboard[f"C{row}"].alignment = Alignment(horizontal="right", vertical="center")
 
-# Section: Overdue Invoices (row 13+)
+# Highlight overdue total aggressively in red for dunning visibility.
+ws_dashboard["A7"].fill = hfill(C_WARNING)
+ws_dashboard["C7"].font = Font(name=FONT_DEFAULT, bold=True, size=15, color="B91C1C")
+ws_dashboard["C7"].fill = hfill("FEE2E2")
+
+# Chart source: status distribution
+style_header(ws_dashboard["H4"], "Status")
+style_header(ws_dashboard["I4"], "Count")
+status_rows = [("Paid", 5), ("Partial", 6), ("Sent", 7), ("Overdue", 8), ("Draft", 9), ("Void", 10)]
+for status, row in status_rows:
+    ws_dashboard[f"H{row}"].value = status
+    ws_dashboard[f"I{row}"].value = f'=COUNTIF(Invoices[InvoiceStatus],H{row})'
+    ws_dashboard[f"H{row}"].font = body_font()
+    ws_dashboard[f"I{row}"].font = body_font(bold=True)
+
+# Chart source: collections trend (last 6 months)
+style_header(ws_dashboard["H12"], "Month")
+style_header(ws_dashboard["I12"], "Collected")
+for idx, row in enumerate(range(13, 19)):
+    if idx == 0:
+        ws_dashboard[f"H{row}"].value = "=EOMONTH(TODAY(),-5)+1"
+    else:
+        ws_dashboard[f"H{row}"].value = f"=EDATE(H{row-1},1)"
+    ws_dashboard[f"H{row}"].number_format = "mmm yyyy"
+    ws_dashboard[f"I{row}"].value = f"=SUMPRODUCT((Payments[PaymentDate]>=H{row})*(Payments[PaymentDate]<EDATE(H{row},1))*Payments[Amount])"
+    ws_dashboard[f"I{row}"].number_format = "#,##0.00"
+
+# Chart 1: status distribution (doughnut with per-status brand colors)
+status_chart = DoughnutChart()
+status_chart.title = "Invoice Status Distribution"
+status_chart.style = 2
+status_chart.holeSize = 62
+status_chart.firstSliceAng = 270
+status_data = Reference(ws_dashboard, min_col=9, min_row=4, max_row=10)
+status_cats = Reference(ws_dashboard, min_col=8, min_row=5, max_row=10)
+status_chart.add_data(status_data, titles_from_data=True)
+status_chart.set_categories(status_cats)
+status_chart.height = 6
+status_chart.width = 8.4
+status_chart.dataLabels = DataLabelList()
+status_chart.dataLabels.showVal = True
+status_colors = ["74A56E", "D2A85E", "6E93B0", "C48A5A", "9CAABA", "D0D5DB"]
+if status_chart.series:
+    pts = []
+    for idx, color in enumerate(status_colors):
+        point = DataPoint(idx=idx)
+        point.graphicalProperties = GraphicalProperties(solidFill=color)
+        pts.append(point)
+    status_chart.series[0].dPt = pts
+ws_dashboard.add_chart(status_chart, "F4")
+
+# Chart 2: monthly collections
+collections_chart = LineChart()
+collections_chart.title = "Collections Trend (Last 6 Months)"
+collections_chart.style = 2
+collections_chart.y_axis.title = "Amount"
+collections_chart.x_axis.title = "Month"
+trend_data = Reference(ws_dashboard, min_col=9, min_row=12, max_row=18)
+trend_cats = Reference(ws_dashboard, min_col=8, min_row=13, max_row=18)
+collections_chart.add_data(trend_data, titles_from_data=True)
+collections_chart.set_categories(trend_cats)
+collections_chart.height = 6
+collections_chart.width = 8.4
+collections_chart.dataLabels = DataLabelList()
+collections_chart.dataLabels.showVal = False
+if collections_chart.series:
+    collections_chart.series[0].graphicalProperties.solidFill = "5E7A92"
+    collections_chart.series[0].graphicalProperties.line.solidFill = "5E7A92"
+    collections_chart.series[0].marker.symbol = "circle"
+    collections_chart.series[0].marker.size = 7
+ws_dashboard.add_chart(collections_chart, "F12")
+
+# Overdue invoice table (legacy-compatible, no FILTER required)
 ws_dashboard["A13"].value = "OVERDUE INVOICES"
 ws_dashboard["A13"].font = Font(name=FONT_DEFAULT, bold=True, size=11, color="FFFFFF")
-ws_dashboard["A13"].fill = hfill("DC2626")
+ws_dashboard["A13"].fill = hfill("8D6A4F")
 ws_dashboard.merge_cells("A13:E13")
+for ci, h in enumerate(["InvoiceID", "Client", "DueDate", "Balance Due", "Status"], start=1):
+    style_header(ws_dashboard.cell(row=14, column=ci), h)
 
-overdue_hdrs = ["InvoiceID", "Client", "DueDate", "Balance Due", "Status"]
-for ci, h in enumerate(overdue_hdrs):
-    cell = ws_dashboard.cell(row=14, column=ci+1)
-    style_header(cell, h)
+for r in range(15, 23):
+    ws_dashboard[f"A{r}"].value = '=IFERROR(VLOOKUP(ROW()-14,Invoices!$P$4:$U$1000,2,FALSE),"")'
+    ws_dashboard[f"B{r}"].value = '=IFERROR(VLOOKUP(ROW()-14,Invoices!$P$4:$U$1000,3,FALSE),"")'
+    ws_dashboard[f"C{r}"].value = '=IFERROR(VLOOKUP(ROW()-14,Invoices!$P$4:$U$1000,4,FALSE),"")'
+    ws_dashboard[f"D{r}"].value = '=IFERROR(VLOOKUP(ROW()-14,Invoices!$P$4:$U$1000,5,FALSE),"")'
+    ws_dashboard[f"E{r}"].value = '=IFERROR(VLOOKUP(ROW()-14,Invoices!$P$4:$U$1000,6,FALSE),"")'
+    ws_dashboard[f"C{r}"].number_format = "YYYY-MM-DD"
+    ws_dashboard[f"D{r}"].number_format = "#,##0.00"
+    for c in "ABCDE":
+        ws_dashboard[f"{c}{r}"].font = body_font()
+        ws_dashboard[f"{c}{r}"].border = thin_border()
+ws_dashboard["A23"].value = '=IF(COUNTIF(Invoices[InvoiceStatus],"Overdue")=0,"No overdue invoices.","")'
+ws_dashboard["A23"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="64748B")
+ws_dashboard.merge_cells("A23:E23")
 
-ws_dashboard["A15"].value = (
-    '=IFERROR(CHOOSECOLS(FILTER(Invoices[[InvoiceID]:[InvoiceStatus]],'
-    'Invoices[InvoiceStatus]="Overdue"),1,3,6,13,14),"No overdue invoices.")'
-)
-# CHOOSECOLS indices from [[InvoiceID]:[InvoiceStatus]] (14 cols):
-# 1=InvoiceID, 3=ClientID, 6=DueDate, 13=BalanceDue, 14=InvoiceStatus — matches 5 headers
-ws_dashboard["A15"].font = Font(name=FONT_DEFAULT, size=FONT_SIZE)
+# Follow-up table (legacy-compatible, no FILTER required)
+ws_dashboard["A24"].value = "FOLLOW-UPS DUE (Open)"
+ws_dashboard["A24"].font = Font(name=FONT_DEFAULT, bold=True, size=11, color="FFFFFF")
+ws_dashboard["A24"].fill = hfill("607D95")
+ws_dashboard.merge_cells("A24:E24")
+for ci, h in enumerate(["FollowUpID", "InvoiceID", "Next Date", "Channel", "Outcome"], start=1):
+    style_header(ws_dashboard.cell(row=25, column=ci), h)
 
-# Note about Excel 365 formula
-ws_dashboard["A16"].value = "Note: FILTER/UNIQUE above require Excel 365 or Google Sheets. Older Excel: manually filter Invoices sheet."
-ws_dashboard["A16"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="888888")
-ws_dashboard.merge_cells("A16:E16")
+for r in range(26, 34):
+    ws_dashboard[f"A{r}"].value = '=IFERROR(VLOOKUP(ROW()-25,FollowUps!$J$2:$O$1000,2,FALSE),"")'
+    ws_dashboard[f"B{r}"].value = '=IFERROR(VLOOKUP(ROW()-25,FollowUps!$J$2:$O$1000,3,FALSE),"")'
+    ws_dashboard[f"C{r}"].value = '=IFERROR(VLOOKUP(ROW()-25,FollowUps!$J$2:$O$1000,4,FALSE),"")'
+    ws_dashboard[f"D{r}"].value = '=IFERROR(VLOOKUP(ROW()-25,FollowUps!$J$2:$O$1000,5,FALSE),"")'
+    ws_dashboard[f"E{r}"].value = '=IFERROR(VLOOKUP(ROW()-25,FollowUps!$J$2:$O$1000,6,FALSE),"")'
+    ws_dashboard[f"C{r}"].number_format = "YYYY-MM-DD"
+    for c in "ABCDE":
+        ws_dashboard[f"{c}{r}"].font = body_font()
+        ws_dashboard[f"{c}{r}"].border = thin_border()
+ws_dashboard["A34"].value = '=IF(COUNTIFS(FollowUps[NextFollowUpDate],"<="&TODAY(),FollowUps[ResolvedFlag],"<>Yes")=0,"No follow-ups due.","")'
+ws_dashboard["A34"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="64748B")
+ws_dashboard.merge_cells("A34:E34")
 
-# Section: Upcoming Follow-ups (row 19+)
-ws_dashboard["A19"].value = "UPCOMING FOLLOW-UPS (unresolved, due today or earlier)"
-ws_dashboard["A19"].font = Font(name=FONT_DEFAULT, bold=True, size=11, color="FFFFFF")
-ws_dashboard["A19"].fill = hfill("1D4ED8")
-ws_dashboard.merge_cells("A19:E19")
+# Recent payments table (last entered rows)
+ws_dashboard["A35"].value = "RECENT PAYMENTS"
+ws_dashboard["A35"].font = Font(name=FONT_DEFAULT, bold=True, size=11, color="FFFFFF")
+ws_dashboard["A35"].fill = hfill("668474")
+ws_dashboard.merge_cells("A35:E35")
+for ci, h in enumerate(["PaymentID", "InvoiceID", "Date", "Amount", "Method"], start=1):
+    style_header(ws_dashboard.cell(row=36, column=ci), h)
 
-fu_hdrs = ["FollowUpID", "InvoiceID", "Next Follow-Up Date", "Channel", "Outcome"]
-for ci, h in enumerate(fu_hdrs):
-    cell = ws_dashboard.cell(row=20, column=ci+1)
-    style_header(cell, h)
+for r in range(37, 45):
+    ws_dashboard[f"A{r}"].value = '=IFERROR(VLOOKUP(ROW()-36,Payments!$H$2:$M$1000,2,FALSE),"")'
+    ws_dashboard[f"B{r}"].value = '=IFERROR(VLOOKUP(ROW()-36,Payments!$H$2:$M$1000,3,FALSE),"")'
+    ws_dashboard[f"C{r}"].value = '=IFERROR(VLOOKUP(ROW()-36,Payments!$H$2:$M$1000,4,FALSE),"")'
+    ws_dashboard[f"D{r}"].value = '=IFERROR(VLOOKUP(ROW()-36,Payments!$H$2:$M$1000,5,FALSE),"")'
+    ws_dashboard[f"E{r}"].value = '=IFERROR(VLOOKUP(ROW()-36,Payments!$H$2:$M$1000,6,FALSE),"")'
+    ws_dashboard[f"C{r}"].number_format = "YYYY-MM-DD"
+    ws_dashboard[f"D{r}"].number_format = "#,##0.00"
+    for c in "ABCDE":
+        ws_dashboard[f"{c}{r}"].font = body_font()
+        ws_dashboard[f"{c}{r}"].border = thin_border()
 
-ws_dashboard["A21"].value = (
-    '=IFERROR(CHOOSECOLS(FILTER(FollowUps[[FollowUpID]:[ResolvedFlag]],'
-    '(FollowUps[NextFollowUpDate]<=TODAY())*(FollowUps[ResolvedFlag]<>"Yes")),'
-    '1,2,8,4,7),"No follow-ups due.")'
-)
-# CHOOSECOLS from [[FollowUpID]:[ResolvedFlag]] (9 cols):
-# 1=FollowUpID, 2=InvoiceID, 8=NextFollowUpDate, 4=Channel, 7=Outcome — matches 5 headers
-# Previous formula used [[FollowUpID]:[Outcome]] which excluded NextFollowUpDate (col 8)
-ws_dashboard["A21"].font = Font(name=FONT_DEFAULT, size=FONT_SIZE)
+# Dashboard surface + card framing for a cleaner template-like look.
+style_sheet_surface(ws_dashboard, "A1:I45")
+style_card(ws_dashboard, "A1:I3", alt=True)
+style_card(ws_dashboard, "A4:D10")
+style_card(ws_dashboard, "F4:I10", alt=True)
+style_card(ws_dashboard, "F12:I18", alt=True)
+style_card(ws_dashboard, "A13:E23")
+style_card(ws_dashboard, "A24:E34")
+style_card(ws_dashboard, "A35:E45")
 
-# Section: All Payments (row 25+) — "last 10" removed; limiting requires LARGE/INDEX; show all instead
-ws_dashboard["A25"].value = "ALL PAYMENTS"
-ws_dashboard["A25"].font = Font(name=FONT_DEFAULT, bold=True, size=11, color="FFFFFF")
-ws_dashboard["A25"].fill = hfill("15803D")
-ws_dashboard.merge_cells("A25:E25")
+# Re-apply key title fills after card pass.
+for c in range(1, 10):
+    ws_dashboard.cell(row=1, column=c).fill = hfill(C_HERO_BG)
+    ws_dashboard.cell(row=2, column=c).fill = hfill(C_HERO_BG_2)
+    ws_dashboard.cell(row=3, column=c).fill = hfill(C_HERO_BG_2)
+ws_dashboard["A4"].fill = hfill("607D95")
+ws_dashboard["A13"].fill = hfill("8D6A4F")
+ws_dashboard["A24"].fill = hfill("607D95")
+ws_dashboard["A35"].fill = hfill("668474")
+ws_dashboard["A7"].fill = hfill(C_WARNING)
+ws_dashboard["C7"].font = Font(name=FONT_DEFAULT, bold=True, size=15, color="B91C1C")
+ws_dashboard["C7"].fill = hfill("FFE9E5")
+style_header(ws_dashboard["H4"], "Status")
+style_header(ws_dashboard["I4"], "Count")
+style_header(ws_dashboard["H12"], "Month")
+style_header(ws_dashboard["I12"], "Collected")
+for ci, h in enumerate(["InvoiceID", "Client", "DueDate", "Balance Due", "Status"], start=1):
+    style_header(ws_dashboard.cell(row=14, column=ci), h)
+for ci, h in enumerate(["FollowUpID", "InvoiceID", "Next Date", "Channel", "Outcome"], start=1):
+    style_header(ws_dashboard.cell(row=25, column=ci), h)
+for ci, h in enumerate(["PaymentID", "InvoiceID", "Date", "Amount", "Method"], start=1):
+    style_header(ws_dashboard.cell(row=36, column=ci), h)
 
-pay_hdrs = ["PaymentID", "InvoiceID", "Date", "Amount", "Method"]
-for ci, h in enumerate(pay_hdrs):
-    cell = ws_dashboard.cell(row=26, column=ci+1)
-    style_header(cell, h)
+# Re-apply KPI contrast fills and right alignment after card styling pass.
+for row, _, _, _ in metrics:
+    ws_dashboard[f"A{row}"].fill = hfill(C_PANEL_ALT if row % 2 == 0 else C_PANEL)
+    ws_dashboard[f"B{row}"].fill = hfill(C_PANEL_ALT if row % 2 == 0 else C_PANEL)
+    ws_dashboard[f"C{row}"].fill = hfill(C_KPI_VALUE)
+    ws_dashboard[f"D{row}"].fill = hfill(C_KPI_VALUE)
+    ws_dashboard[f"C{row}"].alignment = Alignment(horizontal="right", vertical="center")
+ws_dashboard["A7"].fill = hfill(C_WARNING)
+ws_dashboard["C7"].fill = hfill("FFE9E5")
 
-# Payments[[PaymentID]:[PaymentMethod]] is already exactly 5 cols — no CHOOSECOLS needed
-# (PaymentID, InvoiceID, PaymentDate, Amount, PaymentMethod)
-ws_dashboard["A27"].value = (
-    '=IFERROR(FILTER(Payments[[PaymentID]:[PaymentMethod]],'
-    'Payments[PaymentDate]>0),"No payments recorded.")'
-)
-ws_dashboard["A27"].font = Font(name=FONT_DEFAULT, size=FONT_SIZE)
+# Re-apply section accents and soft zebra transitions.
+for c in "HI":
+    ws_dashboard[f"{c}4"].fill = hfill("607D95")
+    ws_dashboard[f"{c}12"].fill = hfill("668474")
+for c in "ABCDE":
+    ws_dashboard[f"{c}14"].fill = hfill("8D6A4F")
+    ws_dashboard[f"{c}25"].fill = hfill("607D95")
+    ws_dashboard[f"{c}36"].fill = hfill("668474")
+for r in range(15, 23):
+    for c in "ABCDE":
+        ws_dashboard[f"{c}{r}"].fill = hfill("FBFCFD" if r % 2 else "F3F7FA")
+for r in range(26, 34):
+    for c in "ABCDE":
+        ws_dashboard[f"{c}{r}"].fill = hfill("FBFCFD" if r % 2 else "F3F7FA")
+for r in range(37, 45):
+    for c in "ABCDE":
+        ws_dashboard[f"{c}{r}"].fill = hfill("FBFCFD" if r % 2 else "F3F7FA")
 
-set_col_width(ws_dashboard, "A", 18)
-set_col_width(ws_dashboard, "B", 18)
-set_col_width(ws_dashboard, "C", 22)
-set_col_width(ws_dashboard, "D", 16)
-set_col_width(ws_dashboard, "E", 20)
-set_col_width(ws_dashboard, "F", 16)
-set_col_width(ws_dashboard, "G", 16)
-set_col_width(ws_dashboard, "H", 16)
+# Section-specific header accents for stronger visual hierarchy.
+for c in "HI":
+    ws_dashboard[f"{c}4"].fill = hfill("607D95")
+    ws_dashboard[f"{c}12"].fill = hfill("668474")
+for c in "ABCDE":
+    ws_dashboard[f"{c}14"].fill = hfill("8D6A4F")
+    ws_dashboard[f"{c}25"].fill = hfill("607D95")
+    ws_dashboard[f"{c}36"].fill = hfill("668474")
 
-# ---------------------------------------------------------------------------
-# DASHBOARD CHARTS  (placed to the right of the data tables, col G onward)
-# ---------------------------------------------------------------------------
-from openpyxl.chart import BarChart, PieChart, Reference, Series as ChartSeries
-from openpyxl.chart.label import DataLabel
+# Gentle row transitions in detail tables.
+for r in range(15, 23):
+    for c in "ABCDE":
+        ws_dashboard[f"{c}{r}"].fill = hfill("FBFCFD" if r % 2 else "F3F7FA")
+for r in range(26, 34):
+    for c in "ABCDE":
+        ws_dashboard[f"{c}{r}"].fill = hfill("FBFCFD" if r % 2 else "F3F7FA")
+for r in range(37, 45):
+    for c in "ABCDE":
+        ws_dashboard[f"{c}{r}"].fill = hfill("FBFCFD" if r % 2 else "F3F7FA")
 
-# --- Chart data area: rows 50-75 (hidden below visible content) ---
-# Monthly revenue: sum of Payments[Amount] per month for the current year
-CHART_DATA_ROW = 50
-MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+set_col_width(ws_dashboard, "A", 17)
+set_col_width(ws_dashboard, "B", 22)
+set_col_width(ws_dashboard, "C", 14)
+set_col_width(ws_dashboard, "D", 14)
+set_col_width(ws_dashboard, "E", 14)
+set_col_width(ws_dashboard, "F", 2)
+set_col_width(ws_dashboard, "G", 2)
+set_col_width(ws_dashboard, "H", 13)
+set_col_width(ws_dashboard, "I", 14)
+for col in ("K", "L", "M"):
+    ws_dashboard.column_dimensions[col].hidden = True
 
-ws_dashboard.cell(row=CHART_DATA_ROW, column=1, value="Month")
-ws_dashboard.cell(row=CHART_DATA_ROW, column=2, value="Revenue")
-for i, month in enumerate(MONTHS):
-    r = CHART_DATA_ROW + 1 + i
-    ws_dashboard.cell(row=r, column=1, value=month)
-    m = i + 1
-    ws_dashboard.cell(row=r, column=2,
-        value=(f'=SUMPRODUCT((MONTH(Payments[PaymentDate])={m})'
-               f'*(YEAR(Payments[PaymentDate])=YEAR(TODAY()))'
-               f'*Payments[Amount])'))
-
-# Status count data (rows 65-72)
-STATUS_DATA_ROW = 65
-statuses = ["Draft", "Sent", "Partial", "Paid", "Overdue", "Void"]
-ws_dashboard.cell(row=STATUS_DATA_ROW, column=1, value="Status")
-ws_dashboard.cell(row=STATUS_DATA_ROW, column=2, value="Count")
-for i, st in enumerate(statuses):
-    r = STATUS_DATA_ROW + 1 + i
-    ws_dashboard.cell(row=r, column=1, value=st)
-    ws_dashboard.cell(row=r, column=2,
-        value=f'=COUNTIF(Invoices[InvoiceStatus],"{st}")')
-
-# --- Bar chart: Monthly Revenue ---
-bar = BarChart()
-bar.type = "col"
-bar.grouping = "clustered"
-bar.title = "Monthly Revenue (Current Year)"
-bar.y_axis.title = "Amount ($)"
-bar.y_axis.numFmt = '#,##0'
-bar.x_axis.title = ""
-bar.style = 10
-bar.width  = 22
-bar.height = 12
-
-bar_data = Reference(ws_dashboard,
-                     min_col=2, max_col=2,
-                     min_row=CHART_DATA_ROW,       # includes header for series label
-                     max_row=CHART_DATA_ROW + 12)
-bar_cats = Reference(ws_dashboard,
-                     min_col=1,
-                     min_row=CHART_DATA_ROW + 1,
-                     max_row=CHART_DATA_ROW + 12)
-bar.add_data(bar_data, titles_from_data=True)
-bar.set_categories(bar_cats)
-bar.series[0].graphicalProperties.solidFill = "0EA5E9"   # sky-blue bars
-bar.series[0].graphicalProperties.line.solidFill = "0284C7"
-
-ws_dashboard.add_chart(bar, "G4")
-
-# --- Pie chart: Invoice Status Distribution ---
-pie = PieChart()
-pie.title = "Invoice Status Distribution"
-pie.style = 10
-pie.width  = 16
-pie.height = 12
-
-pie_data = Reference(ws_dashboard,
-                     min_col=2,
-                     min_row=STATUS_DATA_ROW,
-                     max_row=STATUS_DATA_ROW + 6)
-pie_cats = Reference(ws_dashboard,
-                     min_col=1,
-                     min_row=STATUS_DATA_ROW + 1,
-                     max_row=STATUS_DATA_ROW + 6)
-pie.add_data(pie_data, titles_from_data=True)
-pie.set_categories(pie_cats)
-# Status slice colors (same palette as status badges)
-_pie_colors = ["F1F5F9","DBEAFE","FEF9C3","DCFCE7","FEE2E2","F3F4F6"]
-for idx, hex_c in enumerate(_pie_colors):
-    try:
-        from openpyxl.chart.data_source import NumDataSource
-        pie.series[0].dPt.append(
-            __import__('openpyxl.chart.data_source', fromlist=['DataPoint']).DataPoint(idx=idx))
-    except Exception:
-        pass   # color customisation is best-effort; chart still renders
-
-ws_dashboard.add_chart(pie, "G18")
-
-# Hide the chart data rows so they don't clutter the visible Dashboard
-for r in range(CHART_DATA_ROW, STATUS_DATA_ROW + 8):
-    ws_dashboard.row_dimensions[r].hidden = True
-
-# Full protection — no user input
 ws_dashboard.protection.sheet = True
 ws_dashboard.protection.password = PASSWORD
 ws_dashboard.protection.enable()
@@ -934,205 +1141,153 @@ ws_dashboard.protection.enable()
 # ---------------------------------------------------------------------------
 ws_invprint.sheet_view.showGridLines = False
 
-# Input cell: B2 — print_invoice_id
-# Named range set via workbook defined names (added after)
-ws_invprint["A2"].value = "Enter Invoice ID:"
+ws_invprint["A2"].value = "Select Invoice ID:"
 ws_invprint["A2"].font = Font(name=FONT_DEFAULT, bold=True, size=11)
-ws_invprint["A2"].fill = hfill(C_HELPER)
+ws_invprint["A2"].fill = hfill(C_ACCENT_SOFT)
 
-ws_invprint["B2"].value = None   # user enters InvoiceID here
-ws_invprint["B2"].font = Font(name=FONT_DEFAULT, bold=True, size=12, color="1A6B3A")
-ws_invprint["B2"].fill = hfill(C_REQUIRED)
+ws_invprint["B2"].value = None
+ws_invprint["B2"].font = Font(name=FONT_DEFAULT, bold=True, size=12, color="355A74")
+ws_invprint["B2"].fill = hfill("FFF0C7")
+ws_invprint["B2"].border = medium_border("6E8FAA")
 ws_invprint["B2"].protection = Protection(locked=False)
 
-ws_invprint["C2"].value = "← Type an InvoiceID (e.g. INV-001) to load the invoice"
+ws_invprint["C2"].value = "Use the dropdown and select an InvoiceID (example: INV-001)"
 ws_invprint["C2"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="888888")
 ws_invprint.merge_cells("C2:H2")
 
-# Named range for the input cell
 from openpyxl.workbook.defined_name import DefinedName
 dn = DefinedName("print_invoice_id", attr_text="'Invoice_Print'!$B$2")
 wb.defined_names["print_invoice_id"] = dn
 
-# Print header — business info from Settings
+dv_print_invoice = list_validation("Invoices!$A$4:$A$1000")
+ws_invprint.add_data_validation(dv_print_invoice)
+dv_print_invoice.sqref = "B2"
+
+# Helpers for legacy-compatible lookups
+ws_invprint["J5"].value = '=IF($B$2="","",IFERROR(MATCH($B$2,Invoices[InvoiceID],0),""))'
+ws_invprint["J6"].value = '=IF(J5="","",IFERROR(MATCH(INDEX(Invoices[ClientID],J5),Clients[ClientID],0),""))'
+
+# Header and company block
 ws_invprint["A5"].value = '=IFERROR(VLOOKUP("BusinessName",Settings[[Key]:[Value]],2,0),"")'
-ws_invprint["A5"].font = Font(name=FONT_DEFAULT, bold=True, size=16)
+ws_invprint["A5"].font = Font(name=FONT_DISPLAY, bold=True, size=20, color="243447")
 ws_invprint.merge_cells("A5:D5")
-
 ws_invprint["A6"].value = '=IFERROR(VLOOKUP("BusinessTagline",Settings[[Key]:[Value]],2,0),"")'
-ws_invprint["A6"].font = Font(name=FONT_DEFAULT, italic=True, size=11, color="555555")
+ws_invprint["A6"].font = Font(name=FONT_DEFAULT, italic=True, size=11, color="4F6474")
 ws_invprint.merge_cells("A6:D6")
-
 ws_invprint["A7"].value = '=IFERROR(VLOOKUP("AddressLine1",Settings[[Key]:[Value]],2,0),"")'
-ws_invprint["A7"].font = Font(name=FONT_DEFAULT, size=10)
 ws_invprint["A8"].value = '=IFERROR(VLOOKUP("AddressLine2",Settings[[Key]:[Value]],2,0),"")'
-ws_invprint["A8"].font = Font(name=FONT_DEFAULT, size=10)
 ws_invprint["A9"].value = '=IFERROR(VLOOKUP("City",Settings[[Key]:[Value]],2,0)&", "&VLOOKUP("State",Settings[[Key]:[Value]],2,0)&" "&VLOOKUP("PostalCode",Settings[[Key]:[Value]],2,0),"")'
-ws_invprint["A9"].font = Font(name=FONT_DEFAULT, size=10)
 ws_invprint["A10"].value = '=IFERROR(VLOOKUP("Email",Settings[[Key]:[Value]],2,0)&"  |  "&VLOOKUP("Phone",Settings[[Key]:[Value]],2,0),"")'
-ws_invprint["A10"].font = Font(name=FONT_DEFAULT, size=10)
 
-# Invoice type label + ID (right side)
-ws_invprint["F5"].value = '=IFERROR(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[DocType]),"INVOICE")'
-ws_invprint["F5"].font = Font(name=FONT_DEFAULT, bold=True, size=18, color="2D3748")
+ws_invprint["F5"].value = '=IF($B$2="","INVOICE",IFERROR(INDEX(Invoices[DocType],J5),"INVOICE"))'
+ws_invprint["F5"].font = Font(name=FONT_DISPLAY, bold=True, size=22, color="3F5668")
 ws_invprint["F5"].alignment = Alignment(horizontal="right")
 ws_invprint.merge_cells("F5:H5")
-
-ws_invprint["F6"].value = '=IF(print_invoice_id="","Enter Invoice ID above",print_invoice_id)'
-ws_invprint["F6"].font = Font(name=FONT_DEFAULT, bold=True, size=13, color="1A6B3A")
+ws_invprint["F6"].value = '=IF($B$2="","Select Invoice ID above",$B$2)'
+ws_invprint["F6"].font = Font(name=FONT_DEFAULT, bold=True, size=13, color="355A74")
 ws_invprint["F6"].alignment = Alignment(horizontal="right")
 ws_invprint.merge_cells("F6:H6")
 
-ws_invprint["F7"].value = "Date:"
-ws_invprint["F7"].font = Font(name=FONT_DEFAULT, size=10)
-ws_invprint["F7"].alignment = Alignment(horizontal="right")
-ws_invprint["G7"].value = '=IFERROR(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[IssueDate]),"")'
-ws_invprint["G7"].font = Font(name=FONT_DEFAULT, size=10)
+for label, row, colname in [("Date:", 7, "IssueDate"), ("Due:", 8, "DueDate"), ("Terms:", 9, "PaymentTerms")]:
+    ws_invprint[f"F{row}"].value = label
+    ws_invprint[f"F{row}"].alignment = Alignment(horizontal="right")
+    ws_invprint[f"G{row}"].value = f'=IF($B$2="","",IFERROR(INDEX(Invoices[{colname}],J5),""))'
+    ws_invprint.merge_cells(f"G{row}:H{row}")
 ws_invprint["G7"].number_format = "YYYY-MM-DD"
-ws_invprint.merge_cells("G7:H7")
-
-ws_invprint["F8"].value = "Due:"
-ws_invprint["F8"].font = Font(name=FONT_DEFAULT, size=10)
-ws_invprint["F8"].alignment = Alignment(horizontal="right")
-ws_invprint["G8"].value = '=IFERROR(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[DueDate]),"")'
-ws_invprint["G8"].font = Font(name=FONT_DEFAULT, size=10)
 ws_invprint["G8"].number_format = "YYYY-MM-DD"
-ws_invprint.merge_cells("G8:H8")
 
-ws_invprint["F9"].value = "Terms:"
-ws_invprint["F9"].font = Font(name=FONT_DEFAULT, size=10)
-ws_invprint["F9"].alignment = Alignment(horizontal="right")
-ws_invprint["G9"].value = '=IFERROR(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[PaymentTerms]),"")'
-ws_invprint["G9"].font = Font(name=FONT_DEFAULT, size=10)
-ws_invprint.merge_cells("G9:H9")
-
-# Divider
-ws_invprint["A12"].value = ""
 ws_invprint["A12"].fill = hfill(C_HEADER_BG)
 ws_invprint.merge_cells("A12:H12")
 ws_invprint.row_dimensions[12].height = 3
-
-# Bill To section
 ws_invprint["A14"].value = "BILL TO"
-ws_invprint["A14"].font = Font(name=FONT_DEFAULT, bold=True, size=9, color="888888")
-
-# Chain XLOOKUP: InvoiceID → ClientID → ClientName
-ws_invprint["A15"].value = (
-    '=IFERROR(XLOOKUP(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[ClientID]),'
-    'Clients[ClientID],Clients[ClientName]),"")'
-)
+ws_invprint["A14"].font = Font(name=FONT_DEFAULT, bold=True, size=9, color="607D95")
+ws_invprint["A15"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[ClientName],J6),""))'
+ws_invprint["A16"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[ContactName],J6),""))'
+ws_invprint["A17"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[AddressLine1],J6),""))'
+ws_invprint["A18"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[AddressLine2],J6),""))'
+ws_invprint["A19"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[City],J6)&", "&INDEX(Clients[State],J6)&"  "&INDEX(Clients[PostalCode],J6),""))'
 ws_invprint["A15"].font = Font(name=FONT_DEFAULT, bold=True, size=12)
-ws_invprint.merge_cells("A15:D15")
+for r in (16, 17, 18, 19):
+    ws_invprint[f"A{r}"].font = Font(name=FONT_DEFAULT, size=10)
+for r in (15, 16, 17, 18, 19):
+    ws_invprint.merge_cells(f"A{r}:D{r}")
 
-ws_invprint["A16"].value = (
-    '=IFERROR(XLOOKUP(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[ClientID]),'
-    'Clients[ClientID],Clients[ContactName]),"")'
-)
-ws_invprint["A16"].font = Font(name=FONT_DEFAULT, size=10)
-ws_invprint.merge_cells("A16:D16")
-
-ws_invprint["A17"].value = (
-    '=IFERROR(XLOOKUP(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[ClientID]),'
-    'Clients[ClientID],Clients[AddressLine1]),"")'
-)
-ws_invprint["A17"].font = Font(name=FONT_DEFAULT, size=10)
-ws_invprint.merge_cells("A17:D17")
-
-ws_invprint["A18"].value = (
-    '=IFERROR(XLOOKUP(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[ClientID]),'
-    'Clients[ClientID],Clients[AddressLine2]),"")'
-)
-ws_invprint["A18"].font = Font(name=FONT_DEFAULT, size=10)
-ws_invprint.merge_cells("A18:D18")
-
-ws_invprint["A19"].value = (
-    '=IFERROR(XLOOKUP(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[ClientID]),'
-    'Clients[ClientID],Clients[City])&", "'
-    '&XLOOKUP(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[ClientID]),'
-    'Clients[ClientID],Clients[State])&"  "'
-    '&XLOOKUP(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[ClientID]),'
-    'Clients[ClientID],Clients[PostalCode]),"")'
-)
-ws_invprint["A19"].font = Font(name=FONT_DEFAULT, size=10)
-ws_invprint.merge_cells("A19:D19")
-
-# Line items header (row 23) — headers in consecutive columns A-G to match 7-col CHOOSECOLS spill
 LINE_HDR_ROW = 23
 line_item_hdrs = ["Description", "Qty", "Unit", "Rate", "Discount %", "Tax %", "Line Total"]
-hdr_cols = [1, 2, 3, 4, 5, 6, 7]   # A-G consecutive; no B skip
-for i, h in enumerate(line_item_hdrs):
-    c = ws_invprint.cell(row=LINE_HDR_ROW, column=hdr_cols[i])
-    style_header(c, h)
+for i, h in enumerate(line_item_hdrs, start=1):
+    style_header(ws_invprint.cell(row=LINE_HDR_ROW, column=i), h)
+ws_invprint["A22"].value = '=IF(B2="","Select an Invoice ID above.",IF(COUNTIF(Invoice_Lines[InvoiceID],$B$2)=0,"No line items found for selected Invoice ID.",""))'
+ws_invprint["A22"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="64748B")
+ws_invprint.merge_cells("A22:G22")
 
-ws_invprint.row_dimensions[LINE_HDR_ROW].height = 18
-
-# Line items: SORTBY(CHOOSECOLS(FILTER(...))) — spill formula in A24
-# FILTER returns all 11 cols from Description to LineTotal.
-# CHOOSECOLS selects: Description(1), Qty(2), UnitType(3), UnitRate(4),
-#   DiscountPct(5), TaxRate(6), LineTotal(11) — exactly 7 cols aligning with headers A-G.
-# Requires Excel 365 (FILTER + SORTBY + CHOOSECOLS). Documented in ReadMe.
 LINES_START_ROW = 24
-ws_invprint[f"A{LINES_START_ROW}"].value = (
-    '=IFERROR(SORTBY('
-    'CHOOSECOLS(FILTER(Invoice_Lines[[Description]:[LineTotal]],Invoice_Lines[InvoiceID]=print_invoice_id),1,2,3,4,5,6,11),'
-    'FILTER(Invoice_Lines[SortOrder],Invoice_Lines[InvoiceID]=print_invoice_id),1),'
-    '"No line items found for this Invoice ID.")'
-)
-ws_invprint[f"A{LINES_START_ROW}"].font = Font(name=FONT_DEFAULT, size=FONT_SIZE)
+LINES_END_ROW = 39
+for r in range(LINES_START_ROW, LINES_END_ROW + 1):
+    lookup_key = f'$B$2&"|"&TEXT(ROW()-23,"000000")'
+    ws_invprint[f"A{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,2,FALSE),""))'
+    ws_invprint[f"B{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,3,FALSE),""))'
+    ws_invprint[f"C{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,4,FALSE),""))'
+    ws_invprint[f"D{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,5,FALSE),""))'
+    ws_invprint[f"E{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,6,FALSE),""))'
+    ws_invprint[f"F{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,7,FALSE),""))'
+    ws_invprint[f"G{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,8,FALSE),""))'
+    ws_invprint[f"D{r}"].number_format = "#,##0.00"
+    ws_invprint[f"E{r}"].number_format = "0.00"
+    ws_invprint[f"F{r}"].number_format = "0.00"
+    ws_invprint[f"G{r}"].number_format = "#,##0.00"
+    for c in "ABCDEFG":
+        ws_invprint[f"{c}{r}"].font = Font(name=FONT_DEFAULT, size=10)
+        ws_invprint[f"{c}{r}"].border = thin_border()
 
-# Totals section — values in column G (aligned with Line Total column header)
 TOTALS_ROW = 42
 ws_invprint[f"E{TOTALS_ROW}"].value = "Invoice Total:"
 ws_invprint[f"E{TOTALS_ROW}"].font = Font(name=FONT_DEFAULT, bold=True, size=11)
 ws_invprint[f"E{TOTALS_ROW}"].alignment = Alignment(horizontal="right")
 ws_invprint.merge_cells(f"E{TOTALS_ROW}:F{TOTALS_ROW}")
-ws_invprint[f"G{TOTALS_ROW}"].value = (
-    '=IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0)&'
-    'TEXT(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[InvoiceTotal]),"#,##0.00"),"")'
-)
+ws_invprint[f"G{TOTALS_ROW}"].value = '=IF($B$2="","",IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0)&TEXT(INDEX(Invoices[InvoiceTotal],J5),"#,##0.00"),""))'
 ws_invprint[f"G{TOTALS_ROW}"].font = Font(name=FONT_DEFAULT, bold=True, size=11)
 ws_invprint[f"G{TOTALS_ROW}"].alignment = Alignment(horizontal="right")
+ws_invprint[f"G{TOTALS_ROW}"].fill = hfill("E8F1F7")
 
 ws_invprint[f"E{TOTALS_ROW+1}"].value = "Amount Paid:"
 ws_invprint[f"E{TOTALS_ROW+1}"].font = Font(name=FONT_DEFAULT, size=11)
 ws_invprint[f"E{TOTALS_ROW+1}"].alignment = Alignment(horizontal="right")
 ws_invprint.merge_cells(f"E{TOTALS_ROW+1}:F{TOTALS_ROW+1}")
-ws_invprint[f"G{TOTALS_ROW+1}"].value = (
-    '=IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0)&'
-    'TEXT(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[TotalPaid]),"#,##0.00"),"")'
-)
+ws_invprint[f"G{TOTALS_ROW+1}"].value = '=IF($B$2="","",IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0)&TEXT(INDEX(Invoices[TotalPaid],J5),"#,##0.00"),""))'
 ws_invprint[f"G{TOTALS_ROW+1}"].font = Font(name=FONT_DEFAULT, size=11)
 ws_invprint[f"G{TOTALS_ROW+1}"].alignment = Alignment(horizontal="right")
+ws_invprint[f"G{TOTALS_ROW+1}"].fill = hfill("F2F7FB")
 
 ws_invprint[f"E{TOTALS_ROW+2}"].value = "Balance Due:"
 ws_invprint[f"E{TOTALS_ROW+2}"].font = Font(name=FONT_DEFAULT, bold=True, size=13)
 ws_invprint[f"E{TOTALS_ROW+2}"].alignment = Alignment(horizontal="right")
 ws_invprint.merge_cells(f"E{TOTALS_ROW+2}:F{TOTALS_ROW+2}")
-ws_invprint[f"G{TOTALS_ROW+2}"].value = (
-    '=IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0)&'
-    'TEXT(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[BalanceDue]),"#,##0.00"),"")'
-)
+ws_invprint[f"G{TOTALS_ROW+2}"].value = '=IF($B$2="","",IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0)&TEXT(INDEX(Invoices[BalanceDue],J5),"#,##0.00"),""))'
 ws_invprint[f"G{TOTALS_ROW+2}"].font = Font(name=FONT_DEFAULT, bold=True, size=13, color="B71C1C")
 ws_invprint[f"G{TOTALS_ROW+2}"].alignment = Alignment(horizontal="right")
+ws_invprint[f"G{TOTALS_ROW+2}"].fill = hfill("FFE9E5")
 
-# Client note
-ws_invprint[f"A{TOTALS_ROW+5}"].value = (
-    '=IFERROR(XLOOKUP(print_invoice_id,Invoices[InvoiceID],Invoices[ClientNote]),"")'
-)
+ws_invprint[f"A{TOTALS_ROW+5}"].value = '=IF($B$2="","",IFERROR(INDEX(Invoices[ClientNote],J5),""))'
 ws_invprint[f"A{TOTALS_ROW+5}"].font = Font(name=FONT_DEFAULT, italic=True, size=10, color="555555")
 ws_invprint.merge_cells(f"A{TOTALS_ROW+5}:H{TOTALS_ROW+5}")
 
-# Column widths
-set_col_width(ws_invprint, "A", 34)   # Description (wider)
-set_col_width(ws_invprint, "B", 7)    # Qty
-set_col_width(ws_invprint, "C", 8)    # Unit
-set_col_width(ws_invprint, "D", 11)   # Rate
-set_col_width(ws_invprint, "E", 11)   # Discount %
-set_col_width(ws_invprint, "F", 9)    # Tax %
-set_col_width(ws_invprint, "G", 14)   # Line Total
-set_col_width(ws_invprint, "H", 14)   # right-panel (INVOICE label, ID, date meta)
+for col_letter, width in zip("ABCDEFGH", [34, 7, 8, 11, 11, 9, 14, 14]):
+    set_col_width(ws_invprint, col_letter, width)
+for col in ("J", "K"):
+    ws_invprint.column_dimensions[col].hidden = True
 
-# Print settings
+style_sheet_surface(ws_invprint, f"A1:H{TOTALS_ROW+7}")
+style_card(ws_invprint, f"A4:H{TOTALS_ROW+6}")
+ws_invprint["A2"].fill = hfill(C_ACCENT_SOFT)
+ws_invprint["B2"].fill = hfill("FFF0C7")
+ws_invprint["A12"].fill = hfill(C_ACCENT)
+for i, h in enumerate(line_item_hdrs, start=1):
+    style_header(ws_invprint.cell(row=LINE_HDR_ROW, column=i), h)
+for c in "ABCDEFG":
+    ws_invprint[f"{c}{LINE_HDR_ROW}"].fill = hfill("607D95")
+for c in "ABCDEFGH":
+    ws_invprint[f"{c}4"].fill = hfill("E3EDF4")
+
 ws_invprint.print_area = f"A1:H{TOTALS_ROW+7}"
 ws_invprint.page_setup.paperSize = ws_invprint.PAPERSIZE_LETTER
 ws_invprint.page_setup.orientation = "portrait"
@@ -1141,8 +1296,6 @@ ws_invprint.page_setup.fitToWidth = 1
 ws_invprint.page_setup.fitToHeight = 0
 ws_invprint.print_gridlines = False
 ws_invprint.sheet_view.showGridLines = False
-
-# Protect — only B2 (print_invoice_id) editable
 ws_invprint.protection.sheet = True
 ws_invprint.protection.password = PASSWORD
 ws_invprint.protection.enable()
@@ -1151,150 +1304,274 @@ ws_invprint["B2"].protection = Protection(locked=False)
 # ---------------------------------------------------------------------------
 # 11. ESTIMATE_PRINT SHEET
 # ---------------------------------------------------------------------------
-# Identical structure to Invoice_Print but suppresses payment/balance section
 ws_estprint.sheet_view.showGridLines = False
 
-ws_estprint["A2"].value = "Enter Estimate ID:"
+ws_estprint["A2"].value = "Select Estimate ID:"
 ws_estprint["A2"].font = Font(name=FONT_DEFAULT, bold=True, size=11)
-ws_estprint["A2"].fill = hfill(C_HELPER)
-
+ws_estprint["A2"].fill = hfill(C_ACCENT_SOFT)
 ws_estprint["B2"].value = None
-ws_estprint["B2"].font = Font(name=FONT_DEFAULT, bold=True, size=12, color="1A6B3A")
-ws_estprint["B2"].fill = hfill(C_REQUIRED)
+ws_estprint["B2"].font = Font(name=FONT_DEFAULT, bold=True, size=12, color="355A74")
+ws_estprint["B2"].fill = hfill("FFF0C7")
+ws_estprint["B2"].border = medium_border("6E8FAA")
 ws_estprint["B2"].protection = Protection(locked=False)
-
-ws_estprint["C2"].value = "← Type an InvoiceID for an Estimate (DocType=Estimate) to load it"
+ws_estprint["C2"].value = "Use the dropdown and select an Estimate InvoiceID"
 ws_estprint["C2"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="888888")
 ws_estprint.merge_cells("C2:H2")
 
 dn_est = DefinedName("print_estimate_id", attr_text="'Estimate_Print'!$B$2")
 wb.defined_names["print_estimate_id"] = dn_est
+dv_print_est = list_validation("Invoices!$A$4:$A$1000")
+ws_estprint.add_data_validation(dv_print_est)
+dv_print_est.sqref = "B2"
 
-# Business header (same pattern as Invoice_Print)
-for row_src, row_dst in [(5,5),(6,6),(7,7),(8,8),(9,9),(10,10)]:
+ws_estprint["J5"].value = '=IF($B$2="","",IFERROR(MATCH($B$2,Invoices[InvoiceID],0),""))'
+ws_estprint["J6"].value = '=IF(J5="","",IFERROR(MATCH(INDEX(Invoices[ClientID],J5),Clients[ClientID],0),""))'
+
+for row_src, row_dst in [(5, 5), (6, 6), (7, 7), (8, 8), (9, 9), (10, 10)]:
     src_cell = ws_invprint.cell(row=row_src, column=1)
     dst_cell = ws_estprint.cell(row=row_dst, column=1)
-    if src_cell.value:
-        dst_cell.value = src_cell.value
-        dst_cell.font = Font(name=FONT_DEFAULT, size=src_cell.font.size or 10)
+    dst_cell.value = src_cell.value
+    dst_cell.font = Font(name=FONT_DEFAULT, size=src_cell.font.size or 10, italic=src_cell.font.italic)
+ws_estprint.merge_cells("A5:D5")
+ws_estprint.merge_cells("A6:D6")
 
 ws_estprint["F5"].value = "ESTIMATE"
-ws_estprint["F5"].font = Font(name=FONT_DEFAULT, bold=True, size=18, color="2D3748")
+ws_estprint["F5"].font = Font(name=FONT_DISPLAY, bold=True, size=22, color="3F5668")
 ws_estprint["F5"].alignment = Alignment(horizontal="right")
 ws_estprint.merge_cells("F5:H5")
-
-ws_estprint["F6"].value = '=IF(print_estimate_id="","Enter Estimate ID above",print_estimate_id)'
-ws_estprint["F6"].font = Font(name=FONT_DEFAULT, bold=True, size=13, color="1A6B3A")
+ws_estprint["F6"].value = '=IF($B$2="","Select Estimate ID above",$B$2)'
+ws_estprint["F6"].font = Font(name=FONT_DEFAULT, bold=True, size=13, color="355A74")
 ws_estprint["F6"].alignment = Alignment(horizontal="right")
 ws_estprint.merge_cells("F6:H6")
 
 ws_estprint["F7"].value = "Date:"
 ws_estprint["F7"].alignment = Alignment(horizontal="right")
-ws_estprint["G7"].value = '=IFERROR(XLOOKUP(print_estimate_id,Invoices[InvoiceID],Invoices[IssueDate]),"")'
+ws_estprint["G7"].value = '=IF($B$2="","",IFERROR(INDEX(Invoices[IssueDate],J5),""))'
 ws_estprint["G7"].number_format = "YYYY-MM-DD"
 ws_estprint.merge_cells("G7:H7")
-
 ws_estprint["F8"].value = "Valid Until:"
 ws_estprint["F8"].alignment = Alignment(horizontal="right")
-# Valid Until shows DueDate — user should enter DueDate as estimate expiry
-ws_estprint["G8"].value = '=IFERROR(XLOOKUP(print_estimate_id,Invoices[InvoiceID],Invoices[DueDate]),"")'
+ws_estprint["G8"].value = '=IF($B$2="","",IFERROR(INDEX(Invoices[DueDate],J5),""))'
 ws_estprint["G8"].number_format = "YYYY-MM-DD"
 ws_estprint.merge_cells("G8:H8")
+ws_estprint["F9"].value = "Type Check:"
+ws_estprint["F9"].alignment = Alignment(horizontal="right")
+ws_estprint["G9"].value = '=IF($B$2="","",IF(IFERROR(INDEX(Invoices[DocType],J5),"")="Estimate","OK","Selected ID is not an Estimate"))'
+ws_estprint["G9"].font = Font(name=FONT_DEFAULT, size=9, color="B45309")
+ws_estprint.merge_cells("G9:H9")
 
-# Divider
 ws_estprint["A12"].fill = hfill(C_HEADER_BG)
 ws_estprint.merge_cells("A12:H12")
 ws_estprint.row_dimensions[12].height = 3
-
 ws_estprint["A14"].value = "PREPARED FOR"
-ws_estprint["A14"].font = Font(name=FONT_DEFAULT, bold=True, size=9, color="888888")
-
-ws_estprint["A15"].value = (
-    '=IFERROR(XLOOKUP(XLOOKUP(print_estimate_id,Invoices[InvoiceID],Invoices[ClientID]),'
-    'Clients[ClientID],Clients[ClientName]),"")'
-)
+ws_estprint["A14"].font = Font(name=FONT_DEFAULT, bold=True, size=9, color="607D95")
+ws_estprint["A15"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[ClientName],J6),""))'
+ws_estprint["A16"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[ContactName],J6),""))'
 ws_estprint["A15"].font = Font(name=FONT_DEFAULT, bold=True, size=12)
+ws_estprint["A16"].font = Font(name=FONT_DEFAULT, size=10)
 ws_estprint.merge_cells("A15:D15")
-
-ws_estprint["A16"].value = (
-    '=IFERROR(XLOOKUP(XLOOKUP(print_estimate_id,Invoices[InvoiceID],Invoices[ClientID]),'
-    'Clients[ClientID],Clients[ContactName]),"")'
-)
 ws_estprint.merge_cells("A16:D16")
 
-# Line items header — consecutive A-G to match 7-col CHOOSECOLS spill
 EST_LINE_HDR_ROW = 23
-est_line_hdrs = ["Description", "Qty", "Unit", "Rate", "Discount %", "Tax %", "Estimated Total"]
-est_hdr_cols = [1, 2, 3, 4, 5, 6, 7]   # A-G consecutive
-for i, h in enumerate(est_line_hdrs):
-    c = ws_estprint.cell(row=EST_LINE_HDR_ROW, column=est_hdr_cols[i])
-    style_header(c, h)
-ws_estprint.row_dimensions[EST_LINE_HDR_ROW].height = 18
+for i, h in enumerate(["Description", "Qty", "Unit", "Rate", "Discount %", "Tax %", "Estimated Total"], start=1):
+    style_header(ws_estprint.cell(row=EST_LINE_HDR_ROW, column=i), h)
+ws_estprint["A22"].value = '=IF(B2="","Select an Estimate ID above.",IF(COUNTIF(Invoice_Lines[InvoiceID],$B$2)=0,"No line items found for selected Estimate ID.",""))'
+ws_estprint["A22"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="64748B")
+ws_estprint.merge_cells("A22:G22")
 
-# Line items — CHOOSECOLS selects Description(1),Qty(2),Unit(3),Rate(4),Disc%(5),Tax%(6),LineTotal(11)
 EST_LINES_ROW = 24
-ws_estprint[f"A{EST_LINES_ROW}"].value = (
-    '=IFERROR(SORTBY('
-    'CHOOSECOLS(FILTER(Invoice_Lines[[Description]:[LineTotal]],Invoice_Lines[InvoiceID]=print_estimate_id),1,2,3,4,5,6,11),'
-    'FILTER(Invoice_Lines[SortOrder],Invoice_Lines[InvoiceID]=print_estimate_id),1),'
-    '"No line items found for this Estimate ID.")'
-)
-ws_estprint[f"A{EST_LINES_ROW}"].font = Font(name=FONT_DEFAULT, size=FONT_SIZE)
+EST_LINES_END = 39
+for r in range(EST_LINES_ROW, EST_LINES_END + 1):
+    lookup_key = f'$B$2&"|"&TEXT(ROW()-23,"000000")'
+    ws_estprint[f"A{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,2,FALSE),""))'
+    ws_estprint[f"B{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,3,FALSE),""))'
+    ws_estprint[f"C{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,4,FALSE),""))'
+    ws_estprint[f"D{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,5,FALSE),""))'
+    ws_estprint[f"E{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,6,FALSE),""))'
+    ws_estprint[f"F{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,7,FALSE),""))'
+    ws_estprint[f"G{r}"].value = f'=IF($B$2="","",IFERROR(VLOOKUP({lookup_key},Invoice_Lines!$O$2:$V$2000,8,FALSE),""))'
+    ws_estprint[f"D{r}"].number_format = "#,##0.00"
+    ws_estprint[f"E{r}"].number_format = "0.00"
+    ws_estprint[f"F{r}"].number_format = "0.00"
+    ws_estprint[f"G{r}"].number_format = "#,##0.00"
+    for c in "ABCDEFG":
+        ws_estprint[f"{c}{r}"].font = Font(name=FONT_DEFAULT, size=10)
+        ws_estprint[f"{c}{r}"].border = thin_border()
 
-# Estimate total — value in column G (aligned with Estimated Total column header)
 EST_TOTALS_ROW = 42
 ws_estprint[f"E{EST_TOTALS_ROW}"].value = "Estimate Total:"
 ws_estprint[f"E{EST_TOTALS_ROW}"].font = Font(name=FONT_DEFAULT, bold=True, size=12)
 ws_estprint[f"E{EST_TOTALS_ROW}"].alignment = Alignment(horizontal="right")
 ws_estprint.merge_cells(f"E{EST_TOTALS_ROW}:F{EST_TOTALS_ROW}")
-ws_estprint[f"G{EST_TOTALS_ROW}"].value = (
-    '=IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0)&'
-    'TEXT(XLOOKUP(print_estimate_id,Invoices[InvoiceID],Invoices[InvoiceTotal]),"#,##0.00"),"")'
-)
+ws_estprint[f"G{EST_TOTALS_ROW}"].value = '=IF($B$2="","",IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0)&TEXT(INDEX(Invoices[InvoiceTotal],J5),"#,##0.00"),""))'
 ws_estprint[f"G{EST_TOTALS_ROW}"].font = Font(name=FONT_DEFAULT, bold=True, size=12)
 ws_estprint[f"G{EST_TOTALS_ROW}"].alignment = Alignment(horizontal="right")
-
-ws_estprint[f"A{EST_TOTALS_ROW+3}"].value = (
-    '=IFERROR(XLOOKUP(print_estimate_id,Invoices[InvoiceID],Invoices[ClientNote]),"")'
-)
+ws_estprint[f"G{EST_TOTALS_ROW}"].fill = hfill("E8F1F7")
+ws_estprint[f"A{EST_TOTALS_ROW+3}"].value = '=IF($B$2="","",IFERROR(INDEX(Invoices[ClientNote],J5),""))'
 ws_estprint[f"A{EST_TOTALS_ROW+3}"].font = Font(name=FONT_DEFAULT, italic=True, size=10, color="555555")
 ws_estprint.merge_cells(f"A{EST_TOTALS_ROW+3}:H{EST_TOTALS_ROW+3}")
 
-for col_letter, width in zip("ABCDEFGH", [34,7,8,11,11,9,14,14]):
+for col_letter, width in zip("ABCDEFGH", [34, 7, 8, 11, 11, 9, 14, 14]):
     set_col_width(ws_estprint, col_letter, width)
+for col in ("J", "K"):
+    ws_estprint.column_dimensions[col].hidden = True
+
+style_sheet_surface(ws_estprint, f"A1:H{EST_TOTALS_ROW+5}")
+style_card(ws_estprint, f"A4:H{EST_TOTALS_ROW+4}")
+ws_estprint["A2"].fill = hfill(C_ACCENT_SOFT)
+ws_estprint["B2"].fill = hfill("FFF0C7")
+ws_estprint["A12"].fill = hfill(C_ACCENT)
+for i, h in enumerate(["Description", "Qty", "Unit", "Rate", "Discount %", "Tax %", "Estimated Total"], start=1):
+    style_header(ws_estprint.cell(row=EST_LINE_HDR_ROW, column=i), h)
+for c in "ABCDEFG":
+    ws_estprint[f"{c}{EST_LINE_HDR_ROW}"].fill = hfill("607D95")
+for c in "ABCDEFGH":
+    ws_estprint[f"{c}4"].fill = hfill("E3EDF4")
 
 ws_estprint.print_area = f"A1:H{EST_TOTALS_ROW+5}"
 ws_estprint.page_setup.paperSize = ws_estprint.PAPERSIZE_LETTER
 ws_estprint.page_setup.orientation = "portrait"
+ws_estprint.page_setup.fitToPage = True
+ws_estprint.page_setup.fitToWidth = 1
+ws_estprint.page_setup.fitToHeight = 0
 ws_estprint.print_gridlines = False
 ws_estprint.sheet_view.showGridLines = False
-
 ws_estprint.protection.sheet = True
 ws_estprint.protection.password = PASSWORD
 ws_estprint.protection.enable()
 ws_estprint["B2"].protection = Protection(locked=False)
 
 # ---------------------------------------------------------------------------
-# 11b. REPLACE NAMED RANGE TOKENS WITH DIRECT $B$2 REFERENCES
+# 12. REMINDER_PRINT SHEET
 # ---------------------------------------------------------------------------
-# Using workbook-level defined names (print_invoice_id, print_estimate_id) as
-# formula tokens can fail on some Excel 365 builds when the sheet is protected.
-# Safer: replace all occurrences with the direct absolute cell reference $B$2,
-# which is unambiguous on both sheets.
-for ws_print, token in [(ws_invprint, "print_invoice_id"),
-                        (ws_estprint, "print_estimate_id")]:
-    for row in ws_print.iter_rows():
-        for cell in row:
-            if (cell.value
-                    and isinstance(cell.value, str)
-                    and cell.value.startswith("=")
-                    and token in cell.value):
-                cell.value = cell.value.replace(token, "$B$2")
+ws_remprint.sheet_view.showGridLines = False
+
+ws_remprint["A2"].value = "Select Invoice ID:"
+ws_remprint["A2"].font = Font(name=FONT_DEFAULT, bold=True, size=11)
+ws_remprint["A2"].fill = hfill(C_ACCENT_SOFT)
+ws_remprint["B2"].value = None
+ws_remprint["B2"].font = Font(name=FONT_DEFAULT, bold=True, size=12, color="355A74")
+ws_remprint["B2"].fill = hfill("FFF0C7")
+ws_remprint["B2"].border = medium_border("6E8FAA")
+ws_remprint["B2"].protection = Protection(locked=False)
+ws_remprint["C2"].value = "Select an open or overdue InvoiceID to create a payment reminder."
+ws_remprint["C2"].font = Font(name=FONT_DEFAULT, italic=True, size=9, color="888888")
+ws_remprint.merge_cells("C2:H2")
+
+dn_rem = DefinedName("print_reminder_id", attr_text="'Reminder_Print'!$B$2")
+wb.defined_names["print_reminder_id"] = dn_rem
+dv_print_rem = list_validation("Invoices!$A$4:$A$1000")
+ws_remprint.add_data_validation(dv_print_rem)
+dv_print_rem.sqref = "B2"
+
+ws_remprint["J5"].value = '=IF($B$2="","",IFERROR(MATCH($B$2,Invoices[InvoiceID],0),""))'
+ws_remprint["J6"].value = '=IF(J5="","",IFERROR(MATCH(INDEX(Invoices[ClientID],J5),Clients[ClientID],0),""))'
+
+for row_src, row_dst in [(5, 5), (6, 6), (7, 7), (8, 8), (9, 9), (10, 10)]:
+    src_cell = ws_invprint.cell(row=row_src, column=1)
+    dst_cell = ws_remprint.cell(row=row_dst, column=1)
+    dst_cell.value = src_cell.value
+    dst_cell.font = Font(name=FONT_DEFAULT, size=src_cell.font.size or 10, italic=src_cell.font.italic)
+ws_remprint.merge_cells("A5:D5")
+ws_remprint.merge_cells("A6:D6")
+
+ws_remprint["F5"].value = "PAYMENT REMINDER"
+ws_remprint["F5"].font = Font(name=FONT_DISPLAY, bold=True, size=22, color="8D6A4F")
+ws_remprint["F5"].alignment = Alignment(horizontal="right")
+ws_remprint.merge_cells("F5:H5")
+ws_remprint["F6"].value = '=IF($B$2="","Select Invoice ID above",$B$2)'
+ws_remprint["F6"].font = Font(name=FONT_DEFAULT, bold=True, size=13, color="8D6A4F")
+ws_remprint["F6"].alignment = Alignment(horizontal="right")
+ws_remprint.merge_cells("F6:H6")
+
+for label, row, formula in [
+    ("Reminder Date:", 7, "=TODAY()"),
+    ("Original Due:", 8, '=IF($B$2="","",IFERROR(INDEX(Invoices[DueDate],J5),""))'),
+    ("Days Overdue:", 9, '=IF($B$2="","",MAX(0,TODAY()-IFERROR(INDEX(Invoices[DueDate],J5),TODAY())))'),
+    ("Status:", 10, '=IF($B$2="","",IFERROR(INDEX(Invoices[InvoiceStatus],J5),""))'),
+]:
+    ws_remprint[f"F{row}"].value = label
+    ws_remprint[f"F{row}"].alignment = Alignment(horizontal="right")
+    ws_remprint[f"G{row}"].value = formula
+    ws_remprint.merge_cells(f"G{row}:H{row}")
+ws_remprint["G7"].number_format = "YYYY-MM-DD"
+ws_remprint["G8"].number_format = "YYYY-MM-DD"
+
+ws_remprint["A12"].fill = hfill(C_HEADER_BG)
+ws_remprint.merge_cells("A12:H12")
+ws_remprint.row_dimensions[12].height = 3
+ws_remprint["A14"].value = "REMINDER TO"
+ws_remprint["A14"].font = Font(name=FONT_DEFAULT, bold=True, size=9, color="607D95")
+ws_remprint["A15"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[ClientName],J6),""))'
+ws_remprint["A16"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[ContactName],J6),""))'
+ws_remprint["A17"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[AddressLine1],J6),""))'
+ws_remprint["A18"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[AddressLine2],J6),""))'
+ws_remprint["A19"].value = '=IF($B$2="","",IFERROR(INDEX(Clients[City],J6)&", "&INDEX(Clients[State],J6)&"  "&INDEX(Clients[PostalCode],J6),""))'
+ws_remprint["A15"].font = Font(name=FONT_DEFAULT, bold=True, size=12)
+for r in (16, 17, 18, 19):
+    ws_remprint[f"A{r}"].font = Font(name=FONT_DEFAULT, size=10)
+    ws_remprint.merge_cells(f"A{r}:D{r}")
+ws_remprint.merge_cells("A15:D15")
+
+for row in range(22, 27):
+    ws_remprint.merge_cells(f"A{row}:H{row}")
+    ws_remprint[f"A{row}"].font = Font(name=FONT_DEFAULT, size=10)
+    ws_remprint[f"A{row}"].alignment = Alignment(wrap_text=True, vertical="top")
+
+ws_remprint["A22"].value = '=IF($B$2="","Select an Invoice ID above to prepare a reminder.",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"The selected invoice has no outstanding balance.","Dear "&IFERROR(INDEX(Clients[ContactName],J6),IFERROR(INDEX(Clients[ClientName],J6),"Client"))&","))'
+ws_remprint["A23"].value = '=IF($B$2="","",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"","This is a friendly reminder that invoice "&$B$2&" remains unpaid."))'
+ws_remprint["A24"].value = '=IF($B$2="","",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"","The outstanding balance is "&IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0),"")&TEXT(IFERROR(INDEX(Invoices[BalanceDue],J5),0),"#,##0.00")&"."))'
+ws_remprint["A25"].value = '=IF($B$2="","",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"","The original due date was "&TEXT(IFERROR(INDEX(Invoices[DueDate],J5),TODAY()),"yyyy-mm-dd")&"."))'
+ws_remprint["A26"].value = '=IF($B$2="","",IF(IFERROR(INDEX(Invoices[BalanceDue],J5),0)<=0,"","Please arrange payment at your earliest convenience. Thank you."))'
+
+REM_SUM_ROW = 30
+for i, h in enumerate(["Invoice Total", "Amount Paid", "Outstanding"], start=5):
+    style_header(ws_remprint.cell(row=REM_SUM_ROW, column=i), h)
+ws_remprint[f"E{REM_SUM_ROW+1}"].value = '=IF($B$2="","",IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0),"")&TEXT(IFERROR(INDEX(Invoices[InvoiceTotal],J5),0),"#,##0.00"))'
+ws_remprint[f"F{REM_SUM_ROW+1}"].value = '=IF($B$2="","",IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0),"")&TEXT(IFERROR(INDEX(Invoices[TotalPaid],J5),0),"#,##0.00"))'
+ws_remprint[f"G{REM_SUM_ROW+1}"].value = '=IF($B$2="","",IFERROR(VLOOKUP("CurrencySymbol",Settings[[Key]:[Value]],2,0),"")&TEXT(IFERROR(INDEX(Invoices[BalanceDue],J5),0),"#,##0.00"))'
+for c in "EFG":
+    ws_remprint[f"{c}{REM_SUM_ROW+1}"].font = Font(name=FONT_DEFAULT, bold=True if c == "G" else False, size=11)
+    ws_remprint[f"{c}{REM_SUM_ROW+1}"].alignment = Alignment(horizontal="center")
+    ws_remprint[f"{c}{REM_SUM_ROW+1}"].border = thin_border()
+    ws_remprint[f"{c}{REM_SUM_ROW+1}"].fill = hfill("F7FBFE" if c != "G" else "FFE9E5")
+
+ws_remprint["A34"].value = "If payment has already been sent, please disregard this reminder."
+ws_remprint["A34"].font = Font(name=FONT_DEFAULT, italic=True, size=10, color="555555")
+ws_remprint.merge_cells("A34:H34")
+
+for col_letter, width in zip("ABCDEFGH", [34, 12, 10, 10, 14, 14, 14, 14]):
+    set_col_width(ws_remprint, col_letter, width)
+for col in ("J", "K"):
+    ws_remprint.column_dimensions[col].hidden = True
+
+style_sheet_surface(ws_remprint, "A1:H36")
+style_card(ws_remprint, "A4:H35")
+ws_remprint["A2"].fill = hfill(C_ACCENT_SOFT)
+ws_remprint["B2"].fill = hfill("FFF0C7")
+ws_remprint["A12"].fill = hfill(C_ACCENT)
+for c in "EFG":
+    ws_remprint[f"{c}{REM_SUM_ROW}"].fill = hfill("8D6A4F")
+    ws_remprint[f"{c}{REM_SUM_ROW}"].font = Font(name=FONT_DEFAULT, bold=True, size=10, color="FFFFFF")
+
+ws_remprint.print_area = "A1:H36"
+ws_remprint.page_setup.paperSize = ws_remprint.PAPERSIZE_LETTER
+ws_remprint.page_setup.orientation = "portrait"
+ws_remprint.page_setup.fitToPage = True
+ws_remprint.page_setup.fitToWidth = 1
+ws_remprint.page_setup.fitToHeight = 0
+ws_remprint.print_gridlines = False
+ws_remprint.sheet_view.showGridLines = False
+ws_remprint.protection.sheet = True
+ws_remprint.protection.password = PASSWORD
+ws_remprint.protection.enable()
+ws_remprint["B2"].protection = Protection(locked=False)
 
 # ---------------------------------------------------------------------------
-# 12. README SHEET
+# 13. README SHEET
 # ---------------------------------------------------------------------------
 ws_readme.sheet_view.showGridLines = False
+style_sheet_surface(ws_readme, "A1:D120")
 
 def readme_write(ws, row, col, text, bold=False, size=11, color="2D3748", italic=False):
     c = ws.cell(row=row, column=col, value=text)
@@ -1305,6 +1582,8 @@ def readme_write(ws, row, col, text, bold=False, size=11, color="2D3748", italic
 # Title
 readme_write(ws_readme, 1, 1, "FreelanceFlow", bold=True, size=22, color="2D3748")
 readme_write(ws_readme, 2, 1, "Invoice + Client + Payment + Follow-up System  |  v1.0", size=13, color="555555")
+ws_readme["A1"].font = Font(name=FONT_DISPLAY, bold=True, size=26, color="243447")
+ws_readme["A2"].font = Font(name=FONT_DEFAULT, size=12, color=C_TEXT_MUTED)
 ws_readme.row_dimensions[1].height = 32
 ws_readme.row_dimensions[2].height = 20
 
@@ -1323,13 +1602,15 @@ qs_steps = [
     "1.  Go to the Settings sheet. Fill in your business name, address, currency symbol, and tax label.",
     "2.  Go to the Clients sheet. Add one row per client.",
     "3.  Go to the Items sheet. Add your standard services or products.",
-    "4.  Go to the Invoices sheet. Note the Next Invoice ID helper cell at the top. Copy that value.",
-    "5.  Add a new row in Invoices: paste the InvoiceID, choose DocType, pick your ClientID, enter dates. IMPORTANT: after adding the row, go to Settings and add 1 to NextInvoiceNumber — the ID Check cell in row 2 will warn you if any ID is duplicated.",
-    "6.  Go to Invoice_Lines. Add rows for that InvoiceID (Description, Qty, Rate). Totals calculate automatically.",
-    "7.  When you send the invoice: enter the SendDate. Status changes to Sent automatically.",
-    "8.  Open Invoice_Print, type the InvoiceID in the green cell, then print or export to PDF.",
-    "9.  When payment arrives: add a row to Payments (InvoiceID, Date, Amount). Status updates automatically.",
-    "10. For unpaid invoices: add a row to FollowUps. Set NextFollowUpDate. Dashboard will remind you.",
+    "4.  Go to the Invoices sheet. Use the Next Invoice ID helper in row 1, or leave InvoiceID blank in Google Sheets and let the automation assign it.",
+    "5.  Add a new row in Invoices: enter DocType, ClientID, dates, and notes. Totals and status calculate automatically and the next suggested InvoiceID updates itself.",
+    "6.  Go to Invoice_Lines. Add rows for that InvoiceID. In Google Sheets, choosing an ItemID auto-fills default description, unit type, unit rate, and tax rate.",
+    "7.  In Google Sheets, the action sidebar can add records by button and new rows inherit formulas and formatting automatically.",
+    "8.  When you send the invoice: enter the SendDate. Status changes to Sent automatically.",
+    "9.  Open Invoice_Print, type the InvoiceID in the green cell, then print or export to PDF.",
+    "10. Use Reminder_Print when you want a ready-to-send payment reminder with the live outstanding amount.",
+    "11. When payment arrives: add a row to Payments (InvoiceID, Date, Amount). Status updates automatically.",
+    "12. For unpaid invoices: add a row to FollowUps. Set NextFollowUpDate. Dashboard will remind you.",
 ]
 for step in qs_steps:
     c = readme_write(ws_readme, r, 1, step, size=10)
@@ -1358,6 +1639,7 @@ sheets_guide = [
     ("Dashboard",     "Read-only summary of open balances, overdue invoices, and upcoming follow-ups."),
     ("Invoice_Print", "Print view. Enter an InvoiceID to load and print any invoice."),
     ("Estimate_Print","Print view. Enter an InvoiceID (DocType=Estimate) to load and print any estimate."),
+    ("Reminder_Print","Print view for payment reminders with outstanding balance and due-date context."),
 ]
 for sheet_name, desc in sheets_guide:
     ws_readme.cell(row=r, column=1, value=sheet_name).font = Font(name=FONT_DEFAULT, bold=True, size=10)
@@ -1376,11 +1658,11 @@ ws_readme.row_dimensions[r].height = 20
 r += 1
 
 color_key = [
-    (C_REQUIRED, "Ice blue  — Required input field. You must enter a value here."),
-    (C_WHITE,    "White / no fill  — Optional input field. Leave blank if not needed."),
-    (C_DERIVED,  "Light gray  — Calculated automatically. Do not type here."),
-    (C_HELPER,   "Light gray  — Helper / instruction cell. Read-only."),
-    (C_WARNING,  "Light red  — Alert or overdue indicator on Dashboard."),
+    (C_REQUIRED, "Ice blue   -  Required input field. You must enter a value here."),
+    (C_WHITE,    "White / no fill   -  Optional input field. Leave blank if not needed."),
+    (C_DERIVED,  "Light gray   -  Calculated automatically. Do not type here."),
+    (C_HELPER,   "Light gray   -  Helper / instruction cell. Read-only."),
+    (C_WARNING,  "Warm peach   -  Alert or overdue indicator on Dashboard."),
 ]
 for bg, desc in color_key:
     sample = ws_readme.cell(row=r, column=1, value="      ")
@@ -1402,6 +1684,8 @@ r += 1
 faqs = [
     ("How do I add a new client?",
      "Go to the Clients sheet. Add a new row at the bottom. Fill in ClientID (next CLT-###), ClientName, and set ActiveStatus to Active."),
+    ("How do I add a new invoice safely in Google Sheets?",
+     "Use the FreelanceFlow action sidebar. It can create the invoice for you, and manual invoice rows also get an automatic InvoiceID, formulas, and formatting support."),
     ("How do I mark an invoice as paid?",
      "Go to the Payments sheet. Add a row with the InvoiceID and the full amount. InvoiceStatus will update to Paid automatically."),
     ("How do I record a partial payment?",
@@ -1410,6 +1694,8 @@ faqs = [
      "Go to the Invoices sheet. Find the invoice row. Set VoidFlag to Yes. Status will change to Void immediately."),
     ("How do I print an invoice?",
      "Go to Invoice_Print. Type the InvoiceID into the green cell (B2). The invoice loads automatically. Use File > Print."),
+    ("How do I create a reminder / Mahnung?",
+     "Go to Reminder_Print. Select the InvoiceID in B2. The reminder text, overdue context, and outstanding amount fill automatically."),
 ]
 for q, a in faqs:
     ws_readme.cell(row=r, column=1, value=q).font = Font(name=FONT_DEFAULT, bold=True, size=10)
@@ -1430,15 +1716,11 @@ ws_readme.merge_cells(f"A{r}:D{r}")
 ws_readme.row_dimensions[r].height = 16
 r += 1
 compat_note = (
-    "REQUIRED: Microsoft Excel 365 (Microsoft 365 subscription). "
-    "This workbook uses FILTER, SORTBY, XLOOKUP, and CHOOSECOLS — all of which require Excel 365. "
-    "On older Excel versions, the print sheets will not display line items and the Dashboard "
-    "dynamic tables will show errors. Use File > Filter on Invoice_Lines as a manual workaround.\n\n"
-    "GOOGLE SHEETS: Source data sheets (Settings, Clients, Items, Invoices, Invoice_Lines, "
-    "Payments, FollowUps) will import and the core formulas (SUMIF, nested IF, VLOOKUP) will work. "
-    "However, the print sheets (Invoice_Print, Estimate_Print) and Dashboard dynamic tables "
-    "will NOT work reliably in Google Sheets because SORTBY and CHOOSECOLS are Excel-only functions. "
-    "Google Sheets is not officially supported in v1."
+    "SUPPORTED: Microsoft Excel 2016 or newer (Microsoft 365 recommended). "
+    "This workbook intentionally avoids dynamic-array-only functions so it opens cleanly in classic Excel builds.\n\n"
+    "GOOGLE SHEETS: Use the dedicated Google import file plus Apps Script companion. "
+    "The Google edition includes an action sidebar, automatic row formula carry-down, "
+    "and item default auto-fill for invoice lines."
 )
 ws_readme.cell(row=r, column=1, value=compat_note).font = Font(name=FONT_DEFAULT, size=10)
 ws_readme.cell(row=r, column=1).alignment = Alignment(wrap_text=True, vertical="top")
@@ -1458,6 +1740,10 @@ ws_readme.protection.enable()
 # ---------------------------------------------------------------------------
 # 13. SET ACTIVE SHEET TO README
 # ---------------------------------------------------------------------------
+for ws in wb.worksheets:
+    if ws.title != "ReadMe":
+        auto_fit_columns(ws)
+
 wb.active = ws_readme
 
 # ---------------------------------------------------------------------------
@@ -1469,59 +1755,7 @@ output_path = os.path.join(
 )
 wb.save(output_path)
 print(f"Saved: {output_path}")
-
-# ---------------------------------------------------------------------------
-# 15. POST-PROCESS: add _xlfn. prefix to Excel 365 functions
-# ---------------------------------------------------------------------------
-# openpyxl writes FILTER, SORTBY, XLOOKUP, CHOOSECOLS without the _xlfn.
-# prefix required in the xlsx XML for non-Microsoft-generated files.
-# Without the prefix Excel shows a "repair needed" error on open.
-# This step patches the worksheet XML inside the zip directly.
-
-import zipfile, shutil, re
-
-# Functions introduced after Excel 2016 that need the _xlfn. prefix
-_XLFN_FUNCTIONS = [
-    "XLOOKUP", "FILTER", "SORTBY", "CHOOSECOLS",
-    "UNIQUE", "SEQUENCE", "XMATCH", "LET",
-    "SORT",   # SORT (not SORTBY) also needs it
-    "IFS", "SWITCH", "MAXIFS", "MINIFS",
-    "CONCAT", "TEXTJOIN",
-]
-
-# Build a single regex that matches any of these function names
-# followed by '(' and NOT already preceded by '_xlfn.'
-_XLFN_PATTERN = re.compile(
-    r'(?<![._a-zA-Z0-9])(' + '|'.join(_XLFN_FUNCTIONS) + r')(?=\s*\()'
-)
-
-def _add_xlfn(formula_text):
-    """Add _xlfn. prefix to Excel 365 functions inside a formula string."""
-    return _XLFN_PATTERN.sub(r'_xlfn.\1', formula_text)
-
-def _patch_worksheet_xml(xml_bytes):
-    """Patch all <f>...</f> blocks in a worksheet XML to add _xlfn. prefixes."""
-    text = xml_bytes.decode("utf-8")
-
-    def fix_f_element(m):
-        attrs   = m.group(1)  # anything between <f and >
-        formula = m.group(2)  # formula text
-        return f"<f{attrs}>{_add_xlfn(formula)}</f>"
-
-    # Match <f ...>formula</f> — attributes may be empty or non-empty
-    patched = re.sub(r"<f([^>]*)>([^<]*)</f>", fix_f_element, text)
-    return patched.encode("utf-8")
-
-tmp_path = output_path + ".patching"
-with zipfile.ZipFile(output_path, "r") as zin:
-    with zipfile.ZipFile(tmp_path, "w", zipfile.ZIP_DEFLATED) as zout:
-        for item in zin.infolist():
-            data = zin.read(item.filename)
-            if (item.filename.startswith("xl/worksheets/")
-                    and item.filename.endswith(".xml")):
-                data = _patch_worksheet_xml(data)
-            zout.writestr(item, data)
-
-os.replace(tmp_path, output_path)
-print("Post-processed: _xlfn. prefixes applied to Excel 365 functions.")
 print("Build complete.")
+
+
+
